@@ -121,6 +121,16 @@ class VariantsRelationManager extends RelationManager
                     ->imageEditor()
                     ->columnSpanFull(),
 
+                SpatieMediaLibraryFileUpload::make('gallery')
+                    ->label('Photo gallery')
+                    ->helperText('Extra photos shown under the main picture, before the product\'s shared gallery. Drag to reorder.')
+                    ->collection('gallery')
+                    ->multiple()
+                    ->reorderable()
+                    ->image()
+                    ->imageEditor()
+                    ->columnSpanFull(),
+
                 Forms\Components\Section::make('Product page content')
                     ->schema([
                         Forms\Components\TagsInput::make('tags')

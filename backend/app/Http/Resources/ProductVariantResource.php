@@ -21,6 +21,8 @@ class ProductVariantResource extends JsonResource
             'is_default' => $this->is_default,
             'image_url' => $this->image_url,
             'thumb_url' => $this->thumb_url,
+            // Extra photos for this variant alone (soaps); see ProductResource::gallery for shared ones.
+            'gallery' => $this->galleryPhotos(),
             'tags' => $this->tags ?? [],
             'highlights' => $this->highlights ?? [],
             'usage_items' => $this->usage_items ?? [],

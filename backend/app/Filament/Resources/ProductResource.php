@@ -75,6 +75,19 @@ class ProductResource extends Resource
                             ->default(true),
                     ])
                     ->columns(2),
+
+                Forms\Components\Section::make('Photo gallery')
+                    ->description('Shown under the main picture on every size of this product, after that size\'s own photos. Drag to reorder; the first photo is the first thumbnail. Products with one Shopee listing per variant (the soaps) keep their gallery on each variant instead.')
+                    ->schema([
+                        Forms\Components\SpatieMediaLibraryFileUpload::make('gallery')
+                            ->collection('gallery')
+                            ->multiple()
+                            ->reorderable()
+                            ->image()
+                            ->imageEditor()
+                            ->hiddenLabel(),
+                    ])
+                    ->collapsible(),
             ]);
     }
 
