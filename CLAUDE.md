@@ -15,6 +15,7 @@ Backend (`cd backend`; locally served by Laravel Herd at `http://one-organic-bac
 
 ```bash
 composer install && php artisan migrate --seed   # CatalogSeeder loads the catalog
+composer dev                                     # php artisan dev: serve + queue:listen + pail + backend Vite (not the storefront; Herd already serves the app)
 composer test                                    # clears config, runs php artisan test
 php artisan test --filter=ShopeeAdminAndApiTest  # single test class/method
 php artisan shopee:import                        # dry run; add --commit to write
