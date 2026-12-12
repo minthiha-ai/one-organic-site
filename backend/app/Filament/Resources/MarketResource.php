@@ -21,13 +21,6 @@ class MarketResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-globe-asia-australia';
 
-    private const LOCALES = [
-        'en' => 'English',
-        'th' => 'Thai',
-        'zh-Hant' => 'Chinese (Traditional)',
-        'zh-Hans' => 'Chinese (Simplified)',
-    ];
-
     public static function form(Form $form): Form
     {
         return $form
@@ -43,11 +36,11 @@ class MarketResource extends Resource
                             ->required(),
                         Forms\Components\CheckboxList::make('enabled_locales')
                             ->label('Languages')
-                            ->options(self::LOCALES)
+                            ->options(Market::LOCALES)
                             ->required(),
                         Forms\Components\Select::make('default_locale')
                             ->label('Default language')
-                            ->options(self::LOCALES)
+                            ->options(Market::LOCALES)
                             ->required()
                             ->rule(fn (Forms\Get $get) => function (string $attribute, $value, $fail) use ($get) {
                                 if (! in_array($value, $get('enabled_locales') ?? [], true)) {

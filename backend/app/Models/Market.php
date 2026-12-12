@@ -14,6 +14,14 @@ class Market extends Model
 {
     public const DEFAULT_CODE = 'th';
 
+    /** Every language a market can offer; English is the fallback. */
+    public const LOCALES = [
+        'en' => 'English',
+        'th' => 'Thai',
+        'zh-Hant' => 'Chinese (Traditional)',
+        'zh-Hans' => 'Chinese (Simplified)',
+    ];
+
     protected $fillable = [
         'code',
         'name',

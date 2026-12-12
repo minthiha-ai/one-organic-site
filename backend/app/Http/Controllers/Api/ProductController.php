@@ -25,8 +25,8 @@ class ProductController extends Controller
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = $request->string('search');
                 $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('tagline', 'like', "%{$search}%");
+                    $q->whereTranslationLike('name', $search)
+                        ->orWhere(fn ($or) => $or->whereTranslationLike('tagline', $search));
                 });
             })
             ->orderBy('sort_order')

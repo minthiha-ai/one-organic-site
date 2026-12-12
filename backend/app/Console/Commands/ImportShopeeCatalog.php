@@ -26,6 +26,8 @@ use RuntimeException;
  *    syrup stays "600g"), SKU, tags/highlights/usage/storage, the soap
  *    ingredients and soap detail fields are never touched.
  *  - Shopee stores 0x0x0 for "no parcel size"; that is skipped, not written.
+ *  - Titles and descriptions are written to the Thai (`th`) translation only; the ingredient
+ *    attribute to the English one.
  *  - One listing for the whole product (oil, syrup) -> the Thai title/description go on the
  *    product. Several listings for one product (the four soaps) -> they go on each variant.
  *  - Price and stock are written to the Thailand (`th`) market only, never to another market.
@@ -74,7 +76,13 @@ class ImportShopeeCatalog extends Command
         DB::transaction(function () use ($plan) {
             foreach ($plan as $target) {
                 if ($target['changes']) {
-                    $target['model']->forceFill(array_map(fn ($c) => $c['new'], $target['changes']))->save();
+                    foreach ($target['changes'] as $column => $change) {
+                        [$attribute, $locale] = $this->splitColumn($column);
+                        $locale
+                            ? $target['model']->setTranslation($attribute, $locale, $change['new'])
+                            : $target['model']->forceFill([$attribute => $change['new']]);
+                    }
+                    $target['model']->save();
                 }
             }
         });
@@ -108,8 +116,8 @@ class ImportShopeeCatalog extends Command
             $desired = [];
 
             if ($wholeProduct) {
-                $desired['name_th'] = $listings[0]['title'];
-                $desired['description_th'] = $listings[0]['description'];
+                $desired['name:th'] = $listings[0]['title'];
+                $desired['description:th'] = $listings[0]['description'];
             }
             foreach (['brand' => 'brand', 'country_of_origin' => 'country_of_origin'] as $column => $attr) {
                 $values = $listings->map(fn ($l) => $l['attributes'][$attr] ?? null);
@@ -157,8 +165,8 @@ class ImportShopeeCatalog extends Command
         ];
 
         if (! $wholeProduct) {
-            $desired['name_th'] = $listing['title'];
-            $desired['description_th'] = $listing['description'];
+            $desired['name:th'] = $listing['title'];
+            $desired['description:th'] = $listing['description'];
         }
         if (($variation['weight_kg'] ?? 0) > 0) {
             $desired['weight_grams'] = (int) round($variation['weight_kg'] * 1000);
@@ -169,7 +177,7 @@ class ImportShopeeCatalog extends Command
             $desired['height_cm'] = (int) $variation['height_cm'];
         }
         if (! empty($attrs['ingredient'])) {
-            $desired['ingredients'] = $attrs['ingredient'];
+            $desired['ingredients:en'] = $attrs['ingredient'];
         }
         if (preg_match('/^\s*(\d+)\s*months?\s*$/i', $attrs['shelf_life'] ?? '', $m)) {
             $desired['shelf_life_months'] = (int) $m[1];
@@ -189,13 +197,20 @@ class ImportShopeeCatalog extends Command
     {
         $changes = [];
         foreach ($desired as $column => $new) {
-            $old = $model->getAttribute($column);
+            [$attribute, $locale] = $this->splitColumn($column);
+            $old = $locale ? $model->getTranslation($attribute, $locale, false) : $model->getAttribute($attribute);
             if (! $this->same($old, $new)) {
                 $changes[$column] = ['old' => $old, 'new' => $new];
             }
         }
 
         return ['label' => $label, 'model' => $model, 'changes' => $changes];
+    }
+
+    /** "name:th" is the Thai translation of `name`; a plain column has no language. */
+    protected function splitColumn(string $column): array
+    {
+        return array_pad(explode(':', $column, 2), 2, null);
     }
 
     protected function same($old, $new): bool

@@ -111,8 +111,8 @@ class CheckoutController extends Controller
 
                 $order->items()->create([
                     'product_variant_id' => $variant->id,
-                    'product_name' => $variant->product->name,
-                    'variant_label' => $variant->option_label,
+                    'product_name' => $variant->product->getTranslation('name', 'en'),
+                    'variant_label' => $variant->getTranslation('option_label', 'en'),
                     'sku' => $variant->sku,
                     'unit_price' => $line['row']->price,
                     'quantity' => $line['quantity'],

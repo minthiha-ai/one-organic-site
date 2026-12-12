@@ -13,7 +13,7 @@ class ProductResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'name_th' => $this->name_th,
+            'name_th' => $this->getTranslation('name', 'th', false),
             'slug' => $this->slug,
             'script_eyebrow' => $this->script_eyebrow,
             'tagline' => $this->tagline,

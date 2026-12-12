@@ -7,6 +7,7 @@ use App\Models\ProductVariant;
 use Filament\Forms;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
+use Filament\Resources\RelationManagers\Concerns\Translatable;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -16,6 +17,8 @@ use Illuminate\Support\HtmlString;
 
 class VariantsRelationManager extends RelationManager
 {
+    use Translatable;
+
     protected static string $relationship = 'variants';
 
     public function form(Form $form): Form
@@ -27,7 +30,7 @@ class VariantsRelationManager extends RelationManager
                         Forms\Components\TextInput::make('option_label')
                             ->label('Size / option')
                             ->helperText('e.g. "450ml", "With Castor Oil"')
-                            ->required(),
+                            ->required(fn (?ProductVariant $record, $livewire) => ! $record?->exists || ($livewire->activeLocale ?? 'en') === 'en'),
                         Forms\Components\TextInput::make('sku')
                             ->required()
                             ->unique(ignoreRecord: true),
@@ -79,7 +82,7 @@ class VariantsRelationManager extends RelationManager
                     ->schema(Market::orderBy('id')->get()->map(fn (Market $market) => $this->marketFieldset($market))->all()),
 
                 Forms\Components\Section::make('Shopee listing')
-                    ->description('Copied from Shopee on 26.11.19. The Thai text is kept as written and is not shown on the website yet.')
+                    ->description('Copied from Shopee on 26.11.19. The title and description are kept in Thai as written; pick a language above the table to see each.')
                     ->schema([
                         Forms\Components\TextInput::make('shopee_item_id')
                             ->label('Shopee item ID')
@@ -87,12 +90,12 @@ class VariantsRelationManager extends RelationManager
                         Forms\Components\TextInput::make('shopee_model_id')
                             ->label('Shopee variation (model) ID')
                             ->numeric(),
-                        Forms\Components\TextInput::make('name_th')
-                            ->label('Thai listing title')
+                        Forms\Components\TextInput::make('name')
+                            ->label('Listing title')
                             ->helperText('Only for products with one Shopee listing per variant (the soaps); the oil and syrup keep theirs on the product.')
                             ->columnSpanFull(),
-                        Forms\Components\Textarea::make('description_th')
-                            ->label('Thai description')
+                        Forms\Components\Textarea::make('description')
+                            ->label('Listing description')
                             ->rows(14)
                             ->columnSpanFull(),
                         Forms\Components\Textarea::make('shopee_attributes')
@@ -145,6 +148,10 @@ class VariantsRelationManager extends RelationManager
                             ->addActionLabel('Add usage item'),
                         Forms\Components\TagsInput::make('storage_instructions')
                             ->helperText('e.g. "Store in a cool, dry place."'),
+                        Forms\Components\TextInput::make('lather'),
+                        Forms\Components\TextInput::make('skin_type'),
+                        Forms\Components\TextInput::make('moisturizing_strength'),
+                        Forms\Components\Textarea::make('ingredients'),
                     ])
                     ->columnSpanFull()
                     ->collapsible(),
@@ -278,10 +285,15 @@ class VariantsRelationManager extends RelationManager
                 //
             ])
             ->headerActions([
+                Tables\Actions\LocaleSwitcher::make(),
                 Tables\Actions\CreateAction::make()
+                    ->modalDescription('New variants are entered in English. Add the other languages by editing.')
                     ->using(function (array $data) {
                         $markets = Arr::pull($data, 'markets', []);
-                        $variant = $this->getOwnerRecord()->variants()->create($data);
+                        // Always English, whichever language the table is showing.
+                        $driver = app($this->getFilamentTranslatableContentDriver(), ['activeLocale' => 'en']);
+                        $variant = $driver->makeRecord(ProductVariant::class, $data);
+                        $this->getOwnerRecord()->variants()->save($variant);
                         $this->saveMarkets($variant, $markets);
 
                         return $variant;
@@ -292,7 +304,8 @@ class VariantsRelationManager extends RelationManager
                     ->mutateRecordDataUsing(fn (array $data, ProductVariant $record) => [...$data, 'markets' => $this->marketData($record)])
                     ->using(function (ProductVariant $record, array $data) {
                         $markets = Arr::pull($data, 'markets', []);
-                        $record->update($data);
+                        app($this->getFilamentTranslatableContentDriver(), ['activeLocale' => $this->activeLocale])
+                            ->updateRecord($record, $data);
                         $this->saveMarkets($record, $markets);
 
                         return $record;

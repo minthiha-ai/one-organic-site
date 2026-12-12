@@ -20,14 +20,15 @@ class ShopeeAdminAndApiTest extends TestCase
     {
         $category = Category::create(['name' => 'Food', 'slug' => 'food']);
         $product = Product::create([
-            'category_id' => $category->id, 'name' => 'Virgin Coconut Oil', 'slug' => 'virgin-coconut-oil',
-            'name_th' => 'น้ำมันมะพร้าวสกัดเย็น', 'description_th' => "ไทย\nบรรทัดสอง", 'brand' => 'Oneorganic(วันออร์แกนิค)',
+            'category_id' => $category->id, 'name' => ['en' => 'Virgin Coconut Oil', 'th' => 'น้ำมันมะพร้าวสกัดเย็น'],
+            'description' => ['th' => "ไทย\nบรรทัดสอง"], 'slug' => 'virgin-coconut-oil',
+            'brand' => 'Oneorganic(วันออร์แกนิค)',
             'country_of_origin' => 'Thailand', 'shopee_category_id' => 100803, 'shopee_category_path' => 'Food & Beverages/Cooking Essentials/Oil',
         ]);
         $variant = $this->createVariant([
             'product_id' => $product->id, 'sku' => 'OO-VCO-125', 'option_label' => '125ml', 'price' => 180, 'is_default' => true,
             'fda_registration_number' => '77-2-00549-6-0035', 'shelf_life_months' => 24, 'shopee_item_id' => 24240988538,
-            'shopee_model_id' => 223765061278, 'description_th' => 'รายละเอียด', 'barcode' => 'SECRET-BARCODE', 'wholesale_price' => 126,
+            'shopee_model_id' => 223765061278, 'description' => ['th' => 'รายละเอียด'], 'barcode' => 'SECRET-BARCODE', 'wholesale_price' => 126,
             'weight_grams' => 500, 'shopee_attributes' => ['oil_type' => 'Coconut Oil', 'ingredient_preference' => ['Organic', 'Sulfate-free']],
         ]);
 
@@ -41,16 +42,19 @@ class ShopeeAdminAndApiTest extends TestCase
 
         Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
             ->assertFormSet([
-                'name_th' => 'น้ำมันมะพร้าวสกัดเย็น', 'description_th' => "ไทย\nบรรทัดสอง", 'brand' => 'Oneorganic(วันออร์แกนิค)',
+                'name' => 'Virgin Coconut Oil', 'brand' => 'Oneorganic(วันออร์แกนิค)',
                 'country_of_origin' => 'Thailand', 'shopee_category_id' => 100803,
             ])
-            ->fillForm(['brand' => 'One Organic', 'description_th' => 'แก้ไข'])
+            ->set('activeLocale', 'th')
+            ->assertFormSet(['name' => 'น้ำมันมะพร้าวสกัดเย็น', 'description' => "ไทย\nบรรทัดสอง"])
+            ->fillForm(['brand' => 'One Organic', 'description' => 'แก้ไข'])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $product->refresh();
         $this->assertSame('One Organic', $product->brand);
-        $this->assertSame('แก้ไข', $product->description_th);
+        $this->assertSame('แก้ไข', $product->getTranslation('description', 'th', false));
+        $this->assertSame('Virgin Coconut Oil', $product->name);
     }
 
     public function test_variant_form_shows_the_shopee_attributes_as_json_and_saves_them(): void

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasStorefrontPhotos;
+use App\Models\Concerns\HasTranslatedText;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,14 +14,23 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class ProductVariant extends Model implements HasMedia
 {
-    use HasFactory, HasStorefrontPhotos, InteractsWithMedia;
+    use HasFactory, HasStorefrontPhotos, HasTranslatedText, InteractsWithMedia;
+
+    /**
+     * Text held per language; reading falls back to English. `name` and
+     * `description` are the Shopee listing title and text, so far Thai only.
+     */
+    public array $translatable = [
+        'name', 'description', 'option_label', 'tags', 'highlights', 'usage_items', 'storage_instructions',
+        'lather', 'skin_type', 'moisturizing_strength', 'ingredients',
+    ];
 
     protected $fillable = [
         'product_id',
         'sku',
         'option_label',
-        'name_th',
-        'description_th',
+        'name',
+        'description',
         'shopee_url',
         'shopee_item_id',
         'shopee_model_id',
@@ -60,10 +70,6 @@ class ProductVariant extends Model implements HasMedia
     protected $casts = [
         'is_default' => 'boolean',
         'is_active' => 'boolean',
-        'tags' => 'array',
-        'highlights' => 'array',
-        'usage_items' => 'array',
-        'storage_instructions' => 'array',
         'shopee_attributes' => 'array',
     ];
 

@@ -57,7 +57,7 @@ class ImportShopeeCatalogTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame(100, ProductVariant::where('sku', 'OO-SYR-600')->first()->forMarket()->stock_quantity);
-        $this->assertNull(Product::where('slug', 'virgin-coconut-oil')->value('description_th'));
+        $this->assertNull(Product::where('slug', 'virgin-coconut-oil')->first()->getTranslation('description', 'th', false));
     }
 
     public function test_commit_copies_shopee_data_and_verifies_itself(): void
@@ -68,8 +68,9 @@ class ImportShopeeCatalogTest extends TestCase
 
         // Oil: one listing for the whole product -> Thai text on the product.
         $oil = Product::where('slug', 'virgin-coconut-oil')->first();
-        $this->assertStringStartsWith('น้ำมันมะพร้าวสกัดเย็น', $oil->name_th);
-        $this->assertStringContainsString('77-2-00549-6-0035', $oil->description_th);
+        $this->assertStringStartsWith('น้ำมันมะพร้าวสกัดเย็น', $oil->getTranslation('name', 'th', false));
+        $this->assertSame('Virgin Coconut Oil', $oil->name, 'English is never overwritten by the import.');
+        $this->assertStringContainsString('77-2-00549-6-0035', $oil->getTranslation('description', 'th', false));
         $this->assertSame('Oneorganic(วันออร์แกนิค)', $oil->brand);
         $this->assertSame('Thailand', $oil->country_of_origin);
         $this->assertSame(100803, $oil->shopee_category_id);
@@ -100,9 +101,9 @@ class ImportShopeeCatalogTest extends TestCase
         $this->assertSame('Coconut Flower', $syrup->shopee_attributes['sugar_type']);
 
         // Soaps: four listings -> Thai text per variant, cosmetic number (not FDA), no parcel size on Shopee.
-        $this->assertNull(Product::where('slug', 'coconut-oil-soap')->value('description_th'));
+        $this->assertNull(Product::where('slug', 'coconut-oil-soap')->first()->getTranslation('description', 'th', false));
         $plain = ProductVariant::where('sku', 'OO-SOAP-PLAIN')->first();
-        $this->assertStringContainsString('COCONUT OIL SOAP BAR _ JUST COCONUT OIL', $plain->description_th);
+        $this->assertStringContainsString('COCONUT OIL SOAP BAR _ JUST COCONUT OIL', $plain->getTranslation('description', 'th', false));
         $this->assertSame('12-1-6800027486', $plain->cosmetic_declaration_number);
         $this->assertNull($plain->fda_registration_number);
         $this->assertSame(150, (int) $plain->forMarket()->price);
@@ -180,6 +181,6 @@ class ImportShopeeCatalogTest extends TestCase
             ->assertFailed();
 
         $this->assertSame(100, ProductVariant::where('sku', 'OO-SYR-600')->first()->forMarket()->stock_quantity);
-        $this->assertNull(Product::where('slug', 'coconut-syrup')->value('name_th'));
+        $this->assertNull(Product::where('slug', 'coconut-syrup')->first()->getTranslation('name', 'th', false));
     }
 }
