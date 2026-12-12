@@ -1,4 +1,5 @@
 import { ORGANIZATION, SITE_NAME, SITE_URL } from './site.js';
+import { productPhotos } from './photos.js';
 
 // schema.org JSON-LD builders. Only states what the site itself already
 // shows — no ratings, reviews, social profiles, or GTINs, because none exist
@@ -32,12 +33,14 @@ export function organizationJsonLd() {
 // One Product per variant, matching how the site treats each variant as its
 // own canonical URL. `url` must be that canonical URL.
 export function productJsonLd(product, variant, url) {
+  // Every photo the page shows (Google reads up to 10), main picture first.
+  const images = productPhotos(product, variant).map((photo) => photo.url).slice(0, 10);
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: `${product.name} (${variant.option_label})`,
     description: productDescription(product, variant),
-    image: variant.image_url ? [variant.image_url] : undefined,
+    image: images.length ? images : undefined,
     sku: variant.sku,
     brand: { '@type': 'Brand', name: SITE_NAME },
     category: product.category?.name,

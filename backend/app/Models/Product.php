@@ -2,15 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasStorefrontPhotos;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-class Product extends Model
+class Product extends Model implements HasMedia
 {
-    use HasFactory;
+    use HasFactory, HasStorefrontPhotos, InteractsWithMedia;
 
     protected $fillable = [
         'category_id',
@@ -33,6 +37,21 @@ class Product extends Model
     protected $casts = [
         'is_active' => 'boolean',
     ];
+
+    /**
+     * Photos shared by every size of the product — the Shopee listing photos
+     * when one listing covers the whole product (oil, syrup). Products with
+     * a listing per variant (the soaps) keep theirs on each variant instead.
+     */
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('gallery');
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addStorefrontConversions(['gallery'], withStrip: true);
+    }
 
     public function getRouteKeyName(): string
     {

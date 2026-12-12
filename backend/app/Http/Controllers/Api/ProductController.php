@@ -14,6 +14,7 @@ class ProductController extends Controller
         $products = Product::query()
             ->with([
                 'category',
+                'media',
                 'variants' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order'),
                 'variants.media',
             ])
@@ -38,6 +39,7 @@ class ProductController extends Controller
     {
         $product->load([
             'category',
+            'media',
             'variants' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order'),
             'variants.media',
         ]);

@@ -20,6 +20,9 @@ class ProductResource extends JsonResource
             'brand' => $this->brand,
             'country_of_origin' => $this->country_of_origin,
             'shopee_url' => $this->shopee_url,
+            // Photos shared by every size (oil, syrup), in display order. The page shows the
+            // selected variant's own photos first, then these.
+            'gallery' => $this->galleryPhotos(),
             'category' => new CategoryResource($this->whenLoaded('category')),
             'price_from' => $this->whenLoaded('variants', fn () => (float) $this->variants->min('price')),
             'default_variant' => $this->whenLoaded('variants', fn () => new ProductVariantResource($this->displayVariant())),

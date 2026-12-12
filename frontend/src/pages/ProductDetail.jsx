@@ -7,16 +7,18 @@ import ScriptText from '../components/ScriptText.jsx';
 import PillTag from '../components/PillTag.jsx';
 import IconChip from '../components/IconChip.jsx';
 import SizeOption from '../components/SizeOption.jsx';
+import ProductGallery from '../components/ProductGallery.jsx';
 import Button from '../components/Button.jsx';
 import Seo from '../components/Seo.jsx';
 import NotFound from './NotFound.jsx';
-import { api, ApiError, assetUrl } from '../lib/api.js';
+import { api, ApiError } from '../lib/api.js';
 import { productPath, SITE_URL } from '../lib/site.js';
 import { snapshotProduct } from '../lib/catalogSnapshot.js';
 import { consumeHydrationHint, hydrationVariantFor, PrerenderContext } from '../lib/prerender.js';
 import { productDescription, productJsonLd } from '../lib/structuredData.js';
 import { formatProductDescription } from '../lib/description.js';
 import { trackEvent } from '../lib/analytics.js';
+import { productPhotos } from '../lib/photos.js';
 
 // The variant a product page opens on: the one the URL asks for, else the
 // product's default.
@@ -158,26 +160,12 @@ export default function ProductDetail() {
         jsonLd={productJsonLd(product, variant, `${SITE_URL}${canonicalPath}`)}
       />
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 20, padding: '32px var(--gutter)', maxWidth: 'var(--page-max-width)', margin: '0 auto' }}>
-        <div style={{ flex: '1 1 var(--hero-img-width)', maxWidth: 420 }}>
-          <div
-            style={{
-              aspectRatio: '4 / 5',
-              borderRadius: 'var(--radius-md)',
-              overflow: 'hidden',
-              background: 'var(--color-tint)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {variant.image_url && (
-              <img
-                src={assetUrl(variant.image_url)}
-                alt={`${product.name} — ${variant.option_label}`}
-                style={{ maxWidth: '75%', maxHeight: '75%', objectFit: 'contain' }}
-              />
-            )}
-          </div>
+        <div style={{ flex: '1 1 var(--hero-img-width)', maxWidth: 420, minWidth: 0 }}>
+          <ProductGallery
+            key={variant.id}
+            photos={productPhotos(product, variant)}
+            alt={`${product.name} — ${variant.option_label}`}
+          />
         </div>
         <div style={{ flex: '1 1 240px', minWidth: 0 }}>
           <ScriptText size={18} style={{ margin: '0 0 4px' }}>{product.script_eyebrow}</ScriptText>
