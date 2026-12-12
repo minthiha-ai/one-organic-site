@@ -41,11 +41,12 @@ There is no frontend test suite.
 ### Backend
 
 - `Http/Controllers/Api/*` → `Http/Requests/*` (validation) → `Http/Resources/*` (JSON shape). Public catalog GETs go through `PublicCatalogCache` middleware (CDN `s-maxage=300`), so admin price/stock edits can take ~5 min to appear.
+- **On-site selling is dormant**: since 26.09.29 product pages link to Shopee (`shopee_url`) instead of adding to a cart. The cart, checkout, payment and shipping code below is kept and its API routes are still public.
 - **Checkout** (`CheckoutController`): client sends only `{product_variant_id, quantity}`; prices are looked up server-side, variant rows are `lockForUpdate`d, and orders/order items **snapshot** customer, address, product and price data rather than referencing live rows.
 - **Payments** (Xendit, Sessions/Components API — not the classic API; `XenditClient`): a `payments` table is separate from `orders` because attempts can be retried. Three paths confirm a payment — browser `session-complete`, webhook (`POST /api/webhooks/xendit`), and the scheduled `payments:reconcile` — and all funnel through the idempotent `PaymentStatusUpdater` (also handles refunds and stock restore). Keep that single entry point.
 - **Shipping**: `ShippingQuoteService` / `ShippingBookingService` / `ShippopClient` (Shippop webhook updates orders); rates in `shipping_rates`, config in `config/shipping.php`. Variants carry weight/dimensions.
 - **Shopee data**: `shopee:import` copies `database/data/shopee_catalog_*.json` onto products/variants (only "primary" listings, never blanks existing values, idempotent). The rules are documented in the command's docblock — read it before changing import behavior. Shopee fields are exposed in Filament (`ProductResource`) and the public API resources.
-- Scheduler (`routes/console.php`) needs a cron running `php artisan schedule:run` in production.
+- Scheduler (`routes/console.php`) needs a cron running `php artisan schedule:run` in production. Production cron also runs `queue:work --stop-when-empty` every 16 minutes (`QUEUE_CONNECTION=database`), so queued mail and image conversions are delayed until then.
 - Deploys: the backend runs on Bluehost cPanel (`api.one-organic.com`). A cPanel cron job runs `bin/deploy.sh`, which pulls `master`, so **pushing to `master` deploys the backend (including migrations) within minutes**. The script runs composer only when `composer.json`/`composer.lock` changed, records the deployed commit in `~/deploy.last-deployed`, and retries a failed deploy on the next tick. `.github/workflows/deploy-backend.yml` is a manual-only fallback (`workflow_dispatch`; Bluehost has blocked inbound SSH from GitHub). `bin/deploy-vps.sh` is left over from a DigitalOcean setup that is not in use.
 
 ### Frontend

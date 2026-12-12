@@ -30,18 +30,17 @@ _As of 2026-12-12. "Live" means checked against the public site or API that day;
 - **Prerendering:** home, shop, contact, legal and product pages are served as static HTML; unknown URLs return a real 404.
 - **Shopee import:** the production catalog carries the imported Shopee data (brand, listing links). Live retail prices: oil ฿180 / ฿390 / ฿650, syrup ฿290, soaps ฿150 and ฿180.
 - **GA4:** loads on the live site after cookie consent, with an admin Analytics page.
-- **Shop features:** guest checkout with server-side pricing and stock locking, customer accounts, saved addresses, order history, admin sales dashboard, contact form (to `hello@one-organic.com` by default).
+- **Selling is on Shopee:** product pages show **Buy on Shopee**; there is no add-to-cart on the site (since 26.09.29).
+- **Product photo gallery:** Shopee photos imported on the server and showing on product pages.
+- **Also live:** customer accounts, admin sales dashboard, contact form (to `hello@one-organic.com` by default).
 
-**Merged into `master`, not live yet**
+**Dormant (code and API kept, not offered to buyers)**
 
-- Product photo gallery. After the backend deploys, run `php artisan shopee:import-photos --commit` on the server, then redeploy the frontend.
-- GA4 fix: each landing page is currently counted twice.
+- Cart, checkout, Xendit card / PromptPay payments and SHIPPOP shipping. Xendit was verified in its sandbox only; live keys and KYC are not confirmed. The checkout API routes are still public.
 
-**Unconfirmed**
+**Server cron**
 
-- **Xendit:** card and PromptPay are built and were verified in Xendit's sandbox (see **Payments (Xendit)**). Whether production uses live keys, and whether Xendit KYC has cleared, is not confirmed.
-- **Production cron for `php artisan schedule:run`** (runs `payments:reconcile`): not checked.
-- **SHIPPOP** shipping: code exists; production credentials and fees not checked.
+- Deploy every 17 minutes, queue worker every 16 (emails and photo resizing wait for it), `schedule:run` every 24. With that last one `payments:reconcile` runs only hourly.
 
 **Open**
 
