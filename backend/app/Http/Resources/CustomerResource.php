@@ -14,6 +14,8 @@ class CustomerResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'phone' => $this->phone,
+            'preferred_market' => $this->preferred_market,
+            'preferred_locale' => $this->preferred_locale,
         ];
     }
 }
