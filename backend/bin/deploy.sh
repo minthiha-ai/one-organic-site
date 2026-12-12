@@ -5,6 +5,11 @@
 # — this avoids inbound SSH entirely by having the server pull from GitHub
 # itself, over the same outbound connection `git pull` already uses.
 #
+# It pulls `production`, not `master`: .github/workflows/ci.yml moves that
+# branch to a master commit only after the tests pass. If CI itself is broken
+# and a fix has to go out, run `git pull origin master` here by hand and the
+# next tick deploys it.
+#
 # "Deployed" means every step below finished, and only then is the commit
 # recorded in $STATE. A run that fails part-way (26.11.19: composer was gone
 # after the server was rebuilt, so `migrate` never ran) is therefore retried
@@ -21,6 +26,7 @@ STATE="${DEPLOY_STATE_FILE:-$HOME/deploy.last-deployed}"
 # 2026-09-17 ("Composer cannot be run safely on non-CLI SAPIs"). This is
 # the same binary already proven correct for cron in the schedule:run entry.
 PHP_BIN="${PHP_BIN:-/usr/local/bin/php}"
+BRANCH="${DEPLOY_BRANCH:-production}"
 
 cd "$REPO_DIR"
 
@@ -31,7 +37,7 @@ fi
 trap 'rm -f "$LOCKFILE"' EXIT
 touch "$LOCKFILE"
 
-git pull origin master
+git pull --ff-only origin "$BRANCH"
 HEAD_SHA=$(git rev-parse HEAD)
 DEPLOYED=$(cat "$STATE" 2>/dev/null || true)
 

@@ -4,7 +4,7 @@ Laravel + [Filament](https://filamentphp.com/) admin panel. REST API for the Rea
 
 ## Stack
 
-- Laravel 12, PHP 8.3
+- Laravel 13, PHP 8.3
 - Filament v3 (admin panel at `/admin`)
 - SQLite for local dev (zero-config; production will likely move to MySQL — no code changes needed to switch, just `.env`)
 - Sanctum for API auth — bearer tokens, not cookie-based SPA auth (simpler across the frontend/backend split, since they won't share a domain)

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Monorepo, two independently deployed halves (see `README.md` for status and deploy history):
 
-- `backend/` — Laravel 12 (PHP 8.3) + Filament v3 admin at `/admin` + REST API under `/api`. Sanctum bearer-token auth (not cookies). SQLite locally, MySQL in production.
+- `backend/` — Laravel 13 (PHP 8.3) + Filament v3 admin at `/admin` + REST API under `/api`. Sanctum bearer-token auth (not cookies). SQLite locally, MySQL in production.
 - `frontend/` — React 19 + Vite storefront, plain JS (no TypeScript), prerendered to static HTML and hydrated. Deployed on Vercel with Root Directory `frontend`.
 
 ## Commands
@@ -22,7 +22,7 @@ php artisan shopee:import                        # dry run; add --commit to writ
 vendor/bin/pint                                  # code style
 ```
 
-Tests use in-memory SQLite (see `phpunit.xml`).
+Tests use in-memory SQLite and fake service credentials (see `phpunit.xml`), so they must pass without a local `.env` beyond `APP_KEY`.
 
 Frontend (`cd frontend`; needs Node ^20.19 or >=22.12, `cp .env.example .env` first):
 
@@ -47,7 +47,7 @@ There is no frontend test suite.
 - **Shipping**: `ShippingQuoteService` / `ShippingBookingService` / `ShippopClient` (Shippop webhook updates orders); rates in `shipping_rates`, config in `config/shipping.php`. Variants carry weight/dimensions.
 - **Shopee data**: `shopee:import` copies `database/data/shopee_catalog_*.json` onto products/variants (only "primary" listings, never blanks existing values, idempotent). The rules are documented in the command's docblock — read it before changing import behavior. Shopee fields are exposed in Filament (`ProductResource`) and the public API resources.
 - Scheduler (`routes/console.php`) needs a cron running `php artisan schedule:run` in production. Production cron also runs `queue:work --stop-when-empty` every 16 minutes (`QUEUE_CONNECTION=database`), so queued mail and image conversions are delayed until then.
-- Deploys: the backend runs on Bluehost cPanel (`api.one-organic.com`). A cPanel cron job runs `bin/deploy.sh`, which pulls `master`, so **pushing to `master` deploys the backend (including migrations) within minutes**. The script runs composer only when `composer.json`/`composer.lock` changed, records the deployed commit in `~/deploy.last-deployed`, and retries a failed deploy on the next tick. This is the only deploy path: Bluehost has blocked inbound SSH from GitHub Actions, so there is no deploy workflow.
+- Deploys: the backend runs on Bluehost cPanel (`api.one-organic.com`). **Pushing to `master` deploys the backend (including migrations) once CI passes**: `.github/workflows/ci.yml` runs the backend tests and frontend lint, then fast-forwards the `production` branch, and a cPanel cron job runs `bin/deploy.sh`, which pulls `production`. Never commit to `production` directly. The script runs composer only when `composer.json`/`composer.lock` changed, records the deployed commit in `~/deploy.last-deployed`, and retries a failed deploy on the next tick. This is the only deploy path: Bluehost has blocked inbound SSH from GitHub Actions, so CI cannot connect to the server.
 
 ### Frontend
 

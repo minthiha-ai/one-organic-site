@@ -1,0 +1,71 @@
+name: CI
+
+# Tests every push to master and every pull request. When both jobs pass on
+# master, the `production` branch is moved to that commit. The server's cron
+# (backend/bin/deploy.sh) pulls `production`, so a commit that fails here never
+# reaches it. No server credentials are involved.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: exif, gd, intl, pdo_sqlite, zip
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - run: composer test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+
+  promote:
+    needs: [backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # One promotion at a time.
+    concurrency: promote-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Move production to the tested commit
+        run: |
+          # A slower, older run must not move production backwards.
+          if git rev-parse -q --verify origin/production >/dev/null &&
+             git merge-base --is-ancestor "$GITHUB_SHA" origin/production; then
+            echo "production already contains $GITHUB_SHA"
+            exit 0
+          fi
+          # Never forced: a diverged production branch fails here.
+          if ! git push origin "$GITHUB_SHA:refs/heads/production"; then
+            echo "::error::Could not move production. If GitHub refused because a workflow file changed, run: git push origin $GITHUB_SHA:refs/heads/production"
+            exit 1
+          fi

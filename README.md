@@ -26,7 +26,7 @@ _As of 2026-12-12. "Live" means checked against the public site or API that day;
 **Live**
 
 - **Domain:** `https://one-organic.com` serves this React storefront, not the old Wix site. `www` redirects to it.
-- **Hosting:** frontend on Vercel (for now); backend (Laravel 12 + Filament v3, `/admin`) on Bluehost cPanel at `api.one-organic.com`, deployed by cron from `master` (see Backend CI/CD).
+- **Hosting:** frontend on Vercel (for now); backend (Laravel 13 + Filament v3, `/admin`) on Bluehost cPanel at `api.one-organic.com`, deployed by cron from `production` after CI passes (see Backend CI/CD).
 - **Prerendering:** home, shop, contact, legal and product pages are served as static HTML; unknown URLs return a real 404.
 - **Shopee import:** the production catalog carries the imported Shopee data (brand, listing links). Live retail prices: oil ฿180 / ฿390 / ฿650, syrup ฿290, soaps ฿150 and ฿180.
 - **GA4:** loads on the live site after cookie consent, with an admin Analytics page.
@@ -53,13 +53,19 @@ This repo was restructured from a single-app layout (frontend files at repo root
 
 ## Backend CI/CD
 
-**Deploys are pull-based, by cron.** Bluehost blocks inbound SSH from GitHub Actions' runner IPs (first seen 2026-09-17: connections reset during the key exchange, before authentication), so there is no deploy workflow. The server pulls from GitHub itself.
+**CI on GitHub, deploy by cron.** `.github/workflows/ci.yml` runs on every push to `master` and every pull request: backend tests (PHP 8.3) and frontend lint. When both pass on `master`, it fast-forwards the `production` branch to that commit. The server pulls `production`, so a failing commit is not deployed. The frontend is separate: Vercel builds it from `master` whether or not CI passes.
+
+GitHub cannot connect to the server: Bluehost blocks inbound SSH from GitHub Actions' runner IPs (first seen 2026-09-17: connections reset during the key exchange, before authentication). The workflow therefore needs no server credentials.
+
+- **Nothing deployed?** Check the CI run for that commit on the Actions tab, then `~/deploy.log` on the server.
+- **CI passed but `production` did not move:** run `git push origin <sha>:refs/heads/production` from your machine. GitHub can refuse the workflow's own token when the commit changes a workflow file.
+- **CI itself is broken and a fix must go out:** run `git pull origin master` in the server's repo; the next cron run deploys it.
 
 `backend/bin/deploy.sh`, run every few minutes by a Bluehost cron job (`cPanel → Cron Jobs`). It `git pull`s from GitHub itself — outbound only, using the server's own existing `~/.ssh/github_deploy_key` — and deploys whenever `HEAD` differs from the last commit that deployed *successfully* (recorded in `~/deploy.last-deployed`, written only after every step finishes). So a deploy that fails part-way is retried on the next run rather than skipped; before 26.11.19 it only compared `HEAD` before and after the pull, and a failure after the pull was silently never retried. A lockfile (`~/deploy.lock`) prevents overlapping runs. Deploy history lives in whatever log file the cron entry redirects to (e.g. `~/deploy.log`). Nothing notifies you if a deploy fails, so check the log.
 
 The server uses one SSH key for this: **`~/.ssh/github_deploy_key`** (lives only on the Bluehost server, configured in its `~/.ssh/config` for `Host github.com`), a read-only GitHub deploy key that lets it `git pull` this private repo non-interactively. The server's `origin` remote is SSH for this reason. If it is ever compromised, revoke that key alone.
 
-`bin/deploy.sh` steps, in order: `git pull origin master` → `composer install --no-dev --optimize-autoloader` (only when `composer.json`/`composer.lock` changed; the script looks for composer in `PATH`, `/opt/cpanel/composer/bin`, `~/bin` and `~/composer.phar`, and stops with an error if it is needed but missing) → `php artisan migrate --force` → `php artisan filament:clear-cached-components` → `php artisan optimize`. Because config is cached, a later `.env` edit needs `php artisan optimize` again. The deployed commit is recorded in `~/deploy.last-deployed` only after every step succeeds, so a failed deploy is retried on the next tick.
+`bin/deploy.sh` steps, in order: `git pull --ff-only origin production` → `composer install --no-dev --optimize-autoloader` (only when `composer.json`/`composer.lock` changed; the script looks for composer in `PATH`, `/opt/cpanel/composer/bin`, `~/bin` and `~/composer.phar`, and stops with an error if it is needed but missing) → `php artisan migrate --force` → `php artisan filament:clear-cached-components` → `php artisan optimize`. Because config is cached, a later `.env` edit needs `php artisan optimize` again. The deployed commit is recorded in `~/deploy.last-deployed` only after every step succeeds, so a failed deploy is retried on the next tick.
 
 ## Payments (Xendit)
 

@@ -24,6 +24,13 @@
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="CHECKOUT_ENABLED" value="true"/>
+        <!-- Fake services, so tests give the same result with any .env (or none, as in CI). -->
+        <env name="SHIPPOP_BASE_URL" value="https://shippop.test"/>
+        <env name="SHIPPOP_API_KEY" value="test-key"/>
+        <env name="SHIPPOP_MARKET_ID" value="test-market"/>
+        <env name="XENDIT_SECRET_KEY" value="xnd_development_test"/>
+        <env name="XENDIT_WEBHOOK_VERIFICATION_TOKEN" value="test-token"/>
+        <env name="SENTRY_LARAVEL_DSN" value=""/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
