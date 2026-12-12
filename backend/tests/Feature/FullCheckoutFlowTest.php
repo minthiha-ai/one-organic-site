@@ -45,7 +45,7 @@ class FullCheckoutFlowTest extends TestCase
         $category = Category::create(['name' => 'Test', 'slug' => 'test-'.uniqid()]);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Test Product', 'slug' => 'test-product-'.uniqid()]);
 
-        return ProductVariant::create([
+        return $this->createVariant([
             'product_id' => $product->id,
             'sku' => 'TEST-'.uniqid(),
             'option_label' => 'Default',
@@ -130,7 +130,7 @@ class FullCheckoutFlowTest extends TestCase
         $orderNumber = $this->placeOrder();
         $order = Order::where('order_number', $orderNumber)->firstOrFail();
         $variantId = $order->items()->first()->product_variant_id;
-        $stockAfterCheckout = ProductVariant::find($variantId)->stock_quantity;
+        $stockAfterCheckout = ProductVariant::find($variantId)->forMarket()->stock_quantity;
 
         $response = $this->postJson("/api/orders/{$orderNumber}/payments/card", [
             'email' => 'test@example.com',
@@ -141,7 +141,7 @@ class FullCheckoutFlowTest extends TestCase
 
         $payment = $order->payments()->first();
         $this->assertSame(PaymentStatus::Failed, $payment->status);
-        $this->assertSame($stockAfterCheckout + 1, ProductVariant::find($variantId)->stock_quantity);
+        $this->assertSame($stockAfterCheckout + 1, ProductVariant::find($variantId)->forMarket()->stock_quantity);
     }
 
     public function test_payment_status_endpoint_reflects_a_still_pending_order(): void

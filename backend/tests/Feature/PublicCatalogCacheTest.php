@@ -36,6 +36,8 @@ class PublicCatalogCacheTest extends TestCase
     {
         $category = Category::create(['name' => 'Test', 'slug' => 'test']);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Test Product', 'slug' => 'test-product']);
+        // A product with nothing on sale in the market is hidden, so give it a variant.
+        $this->createVariant(['product_id' => $product->id, 'sku' => 'T-1', 'option_label' => 'Default', 'price' => 100]);
 
         $this->assertStringContainsString(
             's-maxage=300',

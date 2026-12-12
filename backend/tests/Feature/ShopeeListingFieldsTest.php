@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Product;
-use App\Models\ProductVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -21,11 +20,14 @@ class ShopeeListingFieldsTest extends TestCase
     public function test_listing_columns_exist(): void
     {
         $this->assertTrue(Schema::hasColumns('products', [
-            'name_th', 'description_th', 'brand', 'country_of_origin', 'shopee_category_id', 'shopee_category_path',
+            'name', 'description', 'brand', 'country_of_origin', 'shopee_category_id', 'shopee_category_path',
         ]));
         $this->assertTrue(Schema::hasColumns('product_variants', [
-            'name_th', 'description_th', 'shelf_life_months', 'shopee_item_id', 'shopee_model_id', 'shopee_attributes',
+            'name', 'description', 'shelf_life_months', 'shopee_item_id', 'shopee_model_id', 'shopee_attributes',
         ]));
+        // The Thai text lives in the `th` translation now.
+        $this->assertFalse(Schema::hasColumn('products', 'name_th'));
+        $this->assertFalse(Schema::hasColumn('product_variants', 'description_th'));
     }
 
     public function test_thai_text_ids_and_attributes_round_trip_exactly(): void
@@ -35,17 +37,16 @@ class ShopeeListingFieldsTest extends TestCase
 
         $product = Product::create([
             'category_id' => $category->id,
-            'name' => 'Virgin Coconut Oil',
-            'name_th' => 'น้ำมันมะพร้าวสกัดเย็น',
+            'name' => ['en' => 'Virgin Coconut Oil', 'th' => 'น้ำมันมะพร้าวสกัดเย็น'],
             'slug' => 'virgin-coconut-oil',
-            'description_th' => $thai,
+            'description' => ['th' => $thai],
             'brand' => 'Oneorganic(วันออร์แกนิค)',
             'country_of_origin' => 'Thailand',
             'shopee_category_id' => 100803,
             'shopee_category_path' => 'Food & Beverages/Cooking Essentials/Oil',
         ])->fresh();
 
-        $variant = ProductVariant::create([
+        $variant = $this->createVariant([
             'product_id' => $product->id,
             'sku' => 'OO-VCO-125',
             'option_label' => '125ml',
@@ -56,7 +57,7 @@ class ShopeeListingFieldsTest extends TestCase
             'shopee_attributes' => ['oil_type' => 'Coconut Oil', 'ingredient_preference' => ['Organic', 'Sulfate-free']],
         ])->fresh();
 
-        $this->assertSame($thai, $product->description_th);
+        $this->assertSame($thai, $product->getTranslation('description', 'th', false));
         $this->assertSame('Oneorganic(วันออร์แกนิค)', $product->brand);
         $this->assertSame(100803, $product->shopee_category_id);
         $this->assertSame(24, $variant->shelf_life_months);
@@ -70,16 +71,19 @@ class ShopeeListingFieldsTest extends TestCase
         $category = Category::create(['name' => 'Food', 'slug' => 'food']);
         $product = Product::create([
             'category_id' => $category->id, 'name' => 'P', 'slug' => 'p',
-            'description_th' => 'ไทย', 'brand' => 'B', 'shopee_category_id' => 1,
+            'description' => ['th' => 'ไทย'], 'brand' => 'B', 'shopee_category_id' => 1,
         ]);
-        ProductVariant::create([
+        $this->createVariant([
             'product_id' => $product->id, 'sku' => 'P-1', 'option_label' => '1', 'price' => 1,
             'is_default' => true, 'shopee_item_id' => 5, 'shopee_attributes' => ['k' => 'v'],
         ]);
 
         $json = $this->getJson('/api/products')->assertOk()->getContent();
 
-        foreach (['description_th', 'shopee_item_id', 'shopee_attributes', 'shopee_category_id', 'shopee_model_id'] as $leaked) {
+        // Thai text must not stand in for missing English.
+        $this->assertNull(json_decode($json, true)['data'][0]['description']);
+
+        foreach (['shopee_item_id', 'shopee_attributes', 'shopee_category_id', 'shopee_model_id'] as $leaked) {
             $this->assertStringNotContainsString($leaked, $json);
         }
     }

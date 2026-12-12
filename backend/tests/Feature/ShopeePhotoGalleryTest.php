@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Tests\TestCase;
 
 /**
@@ -48,7 +49,7 @@ class ShopeePhotoGalleryTest extends TestCase
 
     private function variant(Product $product, string $sku): ProductVariant
     {
-        return ProductVariant::create(['product_id' => $product->id, 'sku' => $sku, 'option_label' => $sku, 'price' => 100, 'stock_quantity' => 10]);
+        return $this->createVariant(['product_id' => $product->id, 'sku' => $sku, 'option_label' => $sku, 'price' => 100, 'stock_quantity' => 10]);
     }
 
     private function jpeg(int $size = 400): string
@@ -78,7 +79,7 @@ class ShopeePhotoGalleryTest extends TestCase
             ->assertSuccessful();
 
         Http::assertNothingSent();
-        $this->assertSame(0, \Spatie\MediaLibrary\MediaCollections\Models\Media::count());
+        $this->assertSame(0, Media::count());
     }
 
     public function test_commit_puts_shared_photos_on_the_product_and_soap_photos_on_each_variant(): void
@@ -118,13 +119,13 @@ class ShopeePhotoGalleryTest extends TestCase
         $this->seedCatalog();
         $this->fakeShopee();
         $this->artisan('shopee:import-photos --commit')->assertSuccessful();
-        $before = \Spatie\MediaLibrary\MediaCollections\Models\Media::count();
+        $before = Media::count();
 
         Http::fake();
         $this->artisan('shopee:import-photos --commit')->expectsOutputToContain('Imported 0 photo(s)')->assertSuccessful();
 
         Http::assertNothingSent();
-        $this->assertSame($before, \Spatie\MediaLibrary\MediaCollections\Models\Media::count());
+        $this->assertSame($before, Media::count());
     }
 
     public function test_photos_uploaded_by_hand_are_never_touched(): void
@@ -169,7 +170,7 @@ class ShopeePhotoGalleryTest extends TestCase
 
         $this->artisan('shopee:import-photos --commit')->expectsOutputToContain('not a JPEG, PNG or WebP image')->assertFailed();
 
-        $this->assertSame(0, \Spatie\MediaLibrary\MediaCollections\Models\Media::count());
+        $this->assertSame(0, Media::count());
     }
 
     public function test_only_shopee_urls_are_ever_fetched(): void
@@ -262,10 +263,10 @@ class ShopeePhotoGalleryTest extends TestCase
         $variant = $soap->variants->first();
         Livewire::test(VariantsRelationManager::class, ['ownerRecord' => $soap, 'pageClass' => EditProduct::class])
             ->mountTableAction('edit', $variant)
-            ->setTableActionData(['price' => 190])
+            ->setTableActionData(['markets.th.price' => 190])
             ->callMountedTableAction()
             ->assertHasNoTableActionErrors();
-        $this->assertSame('190.00', $variant->fresh()->price);
+        $this->assertSame('190.00', $variant->forMarket()->price);
         $this->assertCount(2, $variant->fresh()->getMedia('gallery'));
     }
 }

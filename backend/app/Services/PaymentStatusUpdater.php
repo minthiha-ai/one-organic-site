@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Mail\OrderConfirmationMail;
+use App\Models\MarketVariant;
 use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +47,7 @@ class PaymentStatusUpdater
             // retry is the one actually succeeding — re-take it, or this
             // order would ship while its stock is permanently
             // over-counted relative to what's actually leaving inventory.
-            $this->adjustStock($order, fn ($variant, $qty) => $variant->decrement('stock_quantity', $qty));
+            $this->adjustStock($order, fn ($row, $qty) => $row->decrement('stock_quantity', $qty));
         }
 
         $order->update([
@@ -131,7 +132,7 @@ class PaymentStatusUpdater
                 return;
             }
 
-            $this->adjustStock($order, fn ($variant, $qty) => $variant->increment('stock_quantity', $qty));
+            $this->adjustStock($order, fn ($row, $qty) => $row->increment('stock_quantity', $qty));
 
             $order->update(['stock_restored_at' => now()]);
         });
@@ -176,7 +177,7 @@ class PaymentStatusUpdater
             }
 
             if ($restoreStock) {
-                $this->adjustStock($order, fn ($variant, $qty) => $variant->increment('stock_quantity', $qty));
+                $this->adjustStock($order, fn ($row, $qty) => $row->increment('stock_quantity', $qty));
             }
 
             $order->update([
@@ -186,10 +187,20 @@ class PaymentStatusUpdater
         });
     }
 
+    /** Stock lives per market, so this moves the stock of the market the order was placed in. */
     private function adjustStock(Order $order, callable $apply): void
     {
-        $order->items()->with('productVariant')->get()->each(
-            fn ($item) => $item->productVariant && $apply($item->productVariant, $item->quantity)
-        );
+        $items = $order->items()->whereNotNull('product_variant_id')->get();
+        $rows = MarketVariant::query()
+            ->where('market_id', $order->market_id)
+            ->whereIn('product_variant_id', $items->pluck('product_variant_id'))
+            ->get()
+            ->keyBy('product_variant_id');
+
+        foreach ($items as $item) {
+            if ($row = $rows->get($item->product_variant_id)) {
+                $apply($row, $item->quantity);
+            }
+        }
     }
 }

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\ContactController;
+use App\Http\Controllers\Api\MarketController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProductController;
@@ -13,10 +14,21 @@ use App\Http\Controllers\Api\Webhooks\ShippopWebhookController;
 use App\Http\Controllers\Api\Webhooks\XenditWebhookController;
 use App\Http\Middleware\EnsureCheckoutEnabled;
 use App\Http\Middleware\PublicCatalogCache;
+use App\Http\Middleware\ResolveMarket;
 use Illuminate\Support\Facades\Route;
 
 // Public catalog — cacheable by the storefront's CDN, see PublicCatalogCache.
 Route::middleware(PublicCatalogCache::class)->group(function () {
+    Route::get('/markets', [MarketController::class, 'index']);
+
+    Route::prefix('markets/{market}')->middleware(ResolveMarket::class)->group(function () {
+        Route::get('/categories', [CategoryController::class, 'index']);
+        Route::get('/products', [ProductController::class, 'index']);
+        Route::get('/products/{product}', [ProductController::class, 'show']);
+    });
+
+    // Deprecated: the Thai market with English text. Kept until no deployed
+    // storefront calls them.
     Route::get('/categories', [CategoryController::class, 'index']);
     Route::get('/products', [ProductController::class, 'index']);
     Route::get('/products/{product:slug}', [ProductController::class, 'show']);
@@ -34,6 +46,7 @@ Route::middleware('throttle:auth')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::put('/auth/me', [AuthController::class, 'update']);
 });
 
 // Checkout — deliberately not behind auth:sanctum, since guest checkout

@@ -29,6 +29,7 @@ class OrderItemFactory extends Factory
             );
         }
 
+        $price = $variant->forMarket()->price;
         $quantity = fake()->numberBetween(1, 3);
 
         return [
@@ -36,11 +37,11 @@ class OrderItemFactory extends Factory
             'product_name' => $variant->product->name,
             'variant_label' => $variant->option_label,
             'sku' => $variant->sku,
-            'unit_price' => $variant->price,
+            'unit_price' => $price,
             'quantity' => $quantity,
             // line_total is recomputed by OrderItem's own saving hook —
             // this is just a starting value.
-            'line_total' => $variant->price * $quantity,
+            'line_total' => $price * $quantity,
         ];
     }
 }

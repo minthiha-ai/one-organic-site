@@ -22,7 +22,9 @@ class Order extends Model
         'guest_email',
         'guest_phone',
         'status',
+        'market_id',
         'currency',
+        'locale',
         'subtotal',
         'shipping_cost',
         'discount_total',
@@ -73,6 +75,7 @@ class Order extends Model
     {
         static::creating(function (Order $order) {
             $order->order_number ??= static::generateOrderNumber();
+            $order->market_id ??= Market::default()->id;
         });
     }
 
@@ -88,6 +91,11 @@ class Order extends Model
         } while (static::where('order_number', $candidate)->exists());
 
         return $candidate;
+    }
+
+    public function market(): BelongsTo
+    {
+        return $this->belongsTo(Market::class);
     }
 
     public function customer(): BelongsTo

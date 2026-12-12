@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasStorefrontPhotos;
+use App\Models\Concerns\HasTranslatedText;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,17 +15,18 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Product extends Model implements HasMedia
 {
-    use HasFactory, HasStorefrontPhotos, InteractsWithMedia;
+    use HasFactory, HasStorefrontPhotos, HasTranslatedText, InteractsWithMedia;
+
+    /** Text held per language; reading falls back to English. */
+    public array $translatable = ['name', 'script_eyebrow', 'tagline', 'description'];
 
     protected $fillable = [
         'category_id',
         'name',
-        'name_th',
         'slug',
         'script_eyebrow',
         'tagline',
         'description',
-        'description_th',
         'brand',
         'country_of_origin',
         'shopee_url',

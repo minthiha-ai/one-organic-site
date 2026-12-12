@@ -28,7 +28,7 @@ class ProductControllerTest extends TestCase
         $product = Product::create(['category_id' => $category->id, 'name' => 'Test Product', 'slug' => 'test-product-'.uniqid()]);
 
         for ($i = 0; $i < $variantCount; $i++) {
-            ProductVariant::create([
+            $this->createVariant([
                 'product_id' => $product->id,
                 'sku' => 'TEST-'.uniqid(),
                 'option_label' => "Variant {$i}",

@@ -4,16 +4,20 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\ProductResource\Pages;
 use App\Filament\Resources\ProductResource\RelationManagers\VariantsRelationManager;
+use App\Models\Category;
 use App\Models\Product;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Set;
+use Filament\Resources\Concerns\Translatable;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 
 class ProductResource extends Resource
 {
+    use Translatable;
+
     protected static ?string $model = Product::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
@@ -29,16 +33,14 @@ class ProductResource extends Resource
                     ->schema([
                         Forms\Components\Select::make('category_id')
                             ->relationship('category', 'name')
+                            ->getOptionLabelFromRecordUsing(fn (Category $record) => $record->name)
                             ->required()
                             ->searchable()
                             ->preload(),
                         Forms\Components\TextInput::make('name')
-                            ->required()
+                            ->required(fn ($livewire) => ($livewire->activeLocale ?? 'en') === 'en')
                             ->live(onBlur: true)
-                            ->afterStateUpdated(fn (string $operation, $state, Set $set) => $operation === 'create' ? $set('slug', str($state)->slug()) : null),
-                        Forms\Components\TextInput::make('name_th')
-                            ->label('Thai name')
-                            ->helperText('Shopee listing title when one listing covers the whole product (oil, syrup). Soaps keep theirs on each variant.'),
+                            ->afterStateUpdated(fn (string $operation, $state, Set $set, $livewire) => $operation === 'create' && ($livewire->activeLocale ?? 'en') === 'en' ? $set('slug', str($state)->slug()) : null),
                         Forms\Components\TextInput::make('slug')
                             ->required()
                             ->unique(ignoreRecord: true),
@@ -47,11 +49,8 @@ class ProductResource extends Resource
                         Forms\Components\TextInput::make('tagline')
                             ->helperText('Short marketing line, e.g. "Cold-pressed and centrifuge-extracted...".'),
                         Forms\Components\Textarea::make('description')
-                            ->columnSpanFull(),
-                        Forms\Components\Textarea::make('description_th')
-                            ->label('Thai description')
-                            ->rows(14)
-                            ->helperText('Copied from the Shopee listing as written. Not shown on the website until it is reviewed.')
+                            ->rows(6)
+                            ->helperText('In Thai this starts as the Shopee listing text, copied as written.')
                             ->columnSpanFull(),
                         Forms\Components\TextInput::make('brand')
                             ->helperText('As on Shopee, e.g. "Oneorganic(วันออร์แกนิค)".'),
@@ -98,7 +97,7 @@ class ProductResource extends Resource
                 Tables\Columns\TextColumn::make('category.name')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('name')
-                    ->searchable(),
+                    ->searchable(query: fn ($query, string $search) => $query->whereTranslationLike('name', $search)),
                 Tables\Columns\TextColumn::make('brand')
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('variants_count')
@@ -117,7 +116,8 @@ class ProductResource extends Resource
             ->defaultSort('sort_order')
             ->filters([
                 Tables\Filters\SelectFilter::make('category')
-                    ->relationship('category', 'name'),
+                    ->relationship('category', 'name')
+                    ->getOptionLabelFromRecordUsing(fn (Category $record) => $record->name),
                 Tables\Filters\TernaryFilter::make('is_active'),
             ])
             ->actions([

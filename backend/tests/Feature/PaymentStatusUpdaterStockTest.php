@@ -39,8 +39,8 @@ class PaymentStatusUpdaterStockTest extends TestCase
             'guest_name' => 'Test Customer',
             'guest_email' => 'test@example.com',
             'status' => OrderStatus::Pending,
-            'subtotal' => $variant->price * $quantity,
-            'total' => $variant->price * $quantity,
+            'subtotal' => $variant->forMarket()->price * $quantity,
+            'total' => $variant->forMarket()->price * $quantity,
             'shipping_recipient_name' => 'Test Customer',
             'shipping_phone' => '0800000000',
             'shipping_line1' => '123 Test Street',
@@ -54,12 +54,12 @@ class PaymentStatusUpdaterStockTest extends TestCase
             'product_name' => $variant->product->name,
             'variant_label' => $variant->option_label,
             'sku' => $variant->sku,
-            'unit_price' => $variant->price,
+            'unit_price' => $variant->forMarket()->price,
             'quantity' => $quantity,
         ]);
 
         // Mirrors CheckoutController's own decrement at order-creation time.
-        $variant->decrement('stock_quantity', $quantity);
+        $variant->forMarket()->decrement('stock_quantity', $quantity);
 
         return $order;
     }
@@ -79,7 +79,7 @@ class PaymentStatusUpdaterStockTest extends TestCase
         $category = Category::create(['name' => 'Test', 'slug' => 'test-'.uniqid()]);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Test Product', 'slug' => 'test-product-'.uniqid()]);
 
-        return ProductVariant::create([
+        return $this->createVariant([
             'product_id' => $product->id,
             'sku' => 'TEST-'.uniqid(),
             'option_label' => 'Default',
@@ -93,13 +93,13 @@ class PaymentStatusUpdaterStockTest extends TestCase
         $variant = $this->makeVariant(stock: 10);
         $order = $this->makeOrderWithOneItem($variant, quantity: 2);
 
-        $this->assertSame(8, $variant->fresh()->stock_quantity);
+        $this->assertSame(8, $variant->forMarket()->stock_quantity);
 
         $payment = $this->makePendingPayment($order);
 
         (new PaymentStatusUpdater)->markExpired($payment);
 
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
         $this->assertSame(PaymentStatus::Expired, $payment->fresh()->status);
     }
 
@@ -112,7 +112,7 @@ class PaymentStatusUpdaterStockTest extends TestCase
 
         (new PaymentStatusUpdater)->markFailed($payment, ['error' => 'declined']);
 
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
     }
 
     public function test_two_failed_attempts_on_the_same_order_do_not_double_restore_stock(): void
@@ -125,7 +125,7 @@ class PaymentStatusUpdaterStockTest extends TestCase
         $firstAttempt = $this->makePendingPayment($order, PaymentMethod::PromptPay);
         $updater->markExpired($firstAttempt);
 
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
 
         // Customer retries with a second payment attempt on the same
         // order, which also fails — without the order-level guard, this
@@ -133,7 +133,7 @@ class PaymentStatusUpdaterStockTest extends TestCase
         $secondAttempt = $this->makePendingPayment($order, PaymentMethod::Card);
         $updater->markFailed($secondAttempt, ['error' => 'declined']);
 
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
     }
 
     public function test_stale_sibling_payment_expiring_after_order_already_paid_does_not_restore_stock(): void
@@ -151,14 +151,14 @@ class PaymentStatusUpdaterStockTest extends TestCase
         $updater->markSucceeded($cardAttempt, ['status' => 'COMPLETED']);
 
         $this->assertSame(OrderStatus::Paid, $order->fresh()->status);
-        $this->assertSame(8, $variant->fresh()->stock_quantity);
+        $this->assertSame(8, $variant->forMarket()->stock_quantity);
 
         // The now-stale PromptPay QR finally expires and reconciliation
         // picks it up — must be a no-op, not a stock restoration for an
         // order that's actually shipping.
         $updater->markExpired($promptPayAttempt);
 
-        $this->assertSame(8, $variant->fresh()->stock_quantity);
+        $this->assertSame(8, $variant->forMarket()->stock_quantity);
     }
 
     public function test_succeeding_after_an_earlier_restoration_re_decrements_stock(): void
@@ -171,14 +171,14 @@ class PaymentStatusUpdaterStockTest extends TestCase
         $firstAttempt = $this->makePendingPayment($order, PaymentMethod::PromptPay);
         $updater->markExpired($firstAttempt);
 
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
 
         // Customer retries and this one succeeds — stock must come back
         // down to reflect the item actually shipping, not stay at 10.
         $secondAttempt = $this->makePendingPayment($order, PaymentMethod::Card);
         $updater->markSucceeded($secondAttempt, ['status' => 'COMPLETED']);
 
-        $this->assertSame(8, $variant->fresh()->stock_quantity);
+        $this->assertSame(8, $variant->forMarket()->stock_quantity);
         $this->assertSame(OrderStatus::Paid, $order->fresh()->status);
         $this->assertNull($order->fresh()->stock_restored_at);
     }

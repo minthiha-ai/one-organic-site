@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
-use App\Models\ProductVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
@@ -21,7 +20,7 @@ class CheckoutClosedTest extends TestCase
 
         $category = Category::create(['name' => 'Test', 'slug' => 'test']);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Test Product', 'slug' => 'test-product']);
-        $variant = ProductVariant::create([
+        $variant = $this->createVariant([
             'product_id' => $product->id,
             'sku' => 'TEST-1',
             'option_label' => 'Default',
@@ -44,7 +43,7 @@ class CheckoutClosedTest extends TestCase
         ])->assertForbidden();
 
         $this->assertSame(0, Order::count());
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
         Mail::assertNothingOutgoing();
     }
 

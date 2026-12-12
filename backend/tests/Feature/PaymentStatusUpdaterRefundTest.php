@@ -35,7 +35,7 @@ class PaymentStatusUpdaterRefundTest extends TestCase
         $category = Category::create(['name' => 'Test', 'slug' => 'test-'.uniqid()]);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Test Product', 'slug' => 'test-product-'.uniqid()]);
 
-        return ProductVariant::create([
+        return $this->createVariant([
             'product_id' => $product->id,
             'sku' => 'TEST-'.uniqid(),
             'option_label' => 'Default',
@@ -50,8 +50,8 @@ class PaymentStatusUpdaterRefundTest extends TestCase
             'guest_name' => 'Test Customer',
             'guest_email' => 'test@example.com',
             'status' => OrderStatus::Pending,
-            'subtotal' => $variant->price * $quantity,
-            'total' => $variant->price * $quantity,
+            'subtotal' => $variant->forMarket()->price * $quantity,
+            'total' => $variant->forMarket()->price * $quantity,
             'shipping_recipient_name' => 'Test Customer',
             'shipping_phone' => '0800000000',
             'shipping_line1' => '123 Test Street',
@@ -65,11 +65,11 @@ class PaymentStatusUpdaterRefundTest extends TestCase
             'product_name' => $variant->product->name,
             'variant_label' => $variant->option_label,
             'sku' => $variant->sku,
-            'unit_price' => $variant->price,
+            'unit_price' => $variant->forMarket()->price,
             'quantity' => $quantity,
         ]);
 
-        $variant->decrement('stock_quantity', $quantity);
+        $variant->forMarket()->decrement('stock_quantity', $quantity);
 
         $payment = Payment::create([
             'order_id' => $order->id,
@@ -90,8 +90,8 @@ class PaymentStatusUpdaterRefundTest extends TestCase
             'guest_email' => 'test@example.com',
             'status' => OrderStatus::Pending,
             'payment_method' => 'cod',
-            'subtotal' => $variant->price * $quantity,
-            'total' => $variant->price * $quantity,
+            'subtotal' => $variant->forMarket()->price * $quantity,
+            'total' => $variant->forMarket()->price * $quantity,
             'shipping_recipient_name' => 'Test Customer',
             'shipping_phone' => '0800000000',
             'shipping_line1' => '123 Test Street',
@@ -105,11 +105,11 @@ class PaymentStatusUpdaterRefundTest extends TestCase
             'product_name' => $variant->product->name,
             'variant_label' => $variant->option_label,
             'sku' => $variant->sku,
-            'unit_price' => $variant->price,
+            'unit_price' => $variant->forMarket()->price,
             'quantity' => $quantity,
         ]);
 
-        $variant->decrement('stock_quantity', $quantity);
+        $variant->forMarket()->decrement('stock_quantity', $quantity);
 
         return $order;
     }
@@ -144,11 +144,11 @@ class PaymentStatusUpdaterRefundTest extends TestCase
         $variant = $this->makeVariant(stock: 10);
         [$order, $payment] = $this->makePaidOrder($variant, quantity: 2);
 
-        $this->assertSame(8, $variant->fresh()->stock_quantity);
+        $this->assertSame(8, $variant->forMarket()->stock_quantity);
 
         (new PaymentStatusUpdater)->markRefunded($order, $payment, 200.0, true);
 
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
     }
 
     public function test_restore_stock_false_leaves_inventory_unchanged(): void
@@ -156,11 +156,11 @@ class PaymentStatusUpdaterRefundTest extends TestCase
         $variant = $this->makeVariant(stock: 10);
         [$order, $payment] = $this->makePaidOrder($variant, quantity: 2);
 
-        $this->assertSame(8, $variant->fresh()->stock_quantity);
+        $this->assertSame(8, $variant->forMarket()->stock_quantity);
 
         (new PaymentStatusUpdater)->markRefunded($order, $payment, 200.0, false);
 
-        $this->assertSame(8, $variant->fresh()->stock_quantity);
+        $this->assertSame(8, $variant->forMarket()->stock_quantity);
     }
 
     public function test_refunding_an_already_refunded_order_does_not_double_restore_stock(): void
@@ -170,11 +170,11 @@ class PaymentStatusUpdaterRefundTest extends TestCase
         $updater = new PaymentStatusUpdater;
 
         $updater->markRefunded($order, $payment, 200.0, true);
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
 
         // A retried webhook or a second click — must be a no-op.
         $updater->markRefunded($order->fresh(), $payment->fresh(), 200.0, true);
 
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
     }
 }
