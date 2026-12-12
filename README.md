@@ -36,7 +36,7 @@ _As of 2026-12-12. "Live" means checked against the public site or API that day;
 
 **Dormant (code and API kept, not offered to buyers)**
 
-- Cart, checkout, Xendit card / PromptPay payments and SHIPPOP shipping. Xendit was verified in its sandbox only; live keys and KYC are not confirmed. The checkout API routes are still public.
+- Cart, checkout, Xendit card / PromptPay payments and SHIPPOP shipping. Xendit was verified in its sandbox only; live keys and KYC are not confirmed. The order and payment-creation API routes answer 403 unless `CHECKOUT_ENABLED=true` in the server's `.env` (then `php artisan optimize`).
 
 **Server cron**
 

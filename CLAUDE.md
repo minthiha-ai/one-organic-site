@@ -41,7 +41,7 @@ There is no frontend test suite.
 ### Backend
 
 - `Http/Controllers/Api/*` → `Http/Requests/*` (validation) → `Http/Resources/*` (JSON shape). Public catalog GETs go through `PublicCatalogCache` middleware (CDN `s-maxage=300`), so admin price/stock edits can take ~5 min to appear.
-- **On-site selling is dormant**: since 26.09.29 product pages link to Shopee (`shopee_url`) instead of adding to a cart. The cart, checkout, payment and shipping code below is kept and its API routes are still public.
+- **On-site selling is dormant**: since 26.09.29 product pages link to Shopee (`shopee_url`) instead of adding to a cart. The cart, checkout, payment and shipping code below is kept. The order and payment-creation routes answer 403 unless `CHECKOUT_ENABLED=true` (`config/shop.php`; on in `phpunit.xml`).
 - **Checkout** (`CheckoutController`): client sends only `{product_variant_id, quantity}`; prices are looked up server-side, variant rows are `lockForUpdate`d, and orders/order items **snapshot** customer, address, product and price data rather than referencing live rows.
 - **Payments** (Xendit, Sessions/Components API — not the classic API; `XenditClient`): a `payments` table is separate from `orders` because attempts can be retried. Three paths confirm a payment — browser `session-complete`, webhook (`POST /api/webhooks/xendit`), and the scheduled `payments:reconcile` — and all funnel through the idempotent `PaymentStatusUpdater` (also handles refunds and stock restore). Keep that single entry point.
 - **Shipping**: `ShippingQuoteService` / `ShippingBookingService` / `ShippopClient` (Shippop webhook updates orders); rates in `shipping_rates`, config in `config/shipping.php`. Variants carry weight/dimensions.

@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ShippingRateController;
 use App\Http\Controllers\Api\Webhooks\ShippopWebhookController;
 use App\Http\Controllers\Api\Webhooks\XenditWebhookController;
+use App\Http\Middleware\EnsureCheckoutEnabled;
 use App\Http\Middleware\PublicCatalogCache;
 use Illuminate\Support\Facades\Route;
 
@@ -39,7 +40,8 @@ Route::middleware('auth:sanctum')->group(function () {
 // must work with no token at all. The controller resolves the customer
 // itself via $request->user('sanctum'), which returns null (not a 401)
 // when no valid bearer token is present.
-Route::middleware('throttle:checkout')->group(function () {
+// Closed while CHECKOUT_ENABLED is off (see config/shop.php).
+Route::middleware(['throttle:checkout', EnsureCheckoutEnabled::class])->group(function () {
     Route::post('/checkout', [CheckoutController::class, 'store']);
 
     // Payment actions on one order — same order_number + email guest-access
