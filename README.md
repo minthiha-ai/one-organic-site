@@ -11,30 +11,42 @@ one-organic-platform/
 
 ## Backend (`backend/`)
 
-Laravel API + Filament admin panel (products, categories, orders, customers). Served locally via [Laravel Herd](https://herd.laravel.com/). See `backend/README.md` once scaffolded.
+Laravel API + Filament admin panel (products, categories, orders, customers). Served locally via [Laravel Herd](https://herd.laravel.com/). See [backend/README.md](backend/README.md).
 
 ## Frontend (`frontend/`)
 
-React + Vite storefront. Currently mid-migration from static mockup data (`src/data/products.js`) to real API calls — see [frontend/README.md](frontend/README.md).
+React + Vite storefront, prerendered to static HTML. Shop, product, cart, checkout and account pages use the API; the `/` and `/v2` marketing sections still read static data in `src/data/products.js`. See [frontend/README.md](frontend/README.md).
 
 Deployed on Vercel with **Root Directory** set to `frontend` (project settings, since this repo moved to a monorepo layout — see note below if reconnecting).
 
 ## Status
 
-_Last confirmed against the actual codebase/deployment: 26.09.16 — see `../Projects/01-One Organic/Status.md` for the full client-facing breakdown._
+_As of 2026-12-12. "Live" means checked against the public site or API that day; anything else says how it is known. Operations status: `../../01-One-Organic-Ops/Status_26.12.12.md`._
 
-- ✅ Backend: Laravel 12 + Filament v3, full domain model, Filament admin, and a 17-endpoint REST API — deployed and live in production at `api.one-organic.com` (Bluehost, SSL active)
-- ✅ Frontend purchase flow is live end-to-end against the real production API: Shop → Product detail (real variant switcher, incl. soap technical details) → Cart (persisted, real quantities/totals) → Checkout (real guest orders, verified in-browser and cross-checked against the backend after each step)
-- ✅ Customer accounts: login/register, order history, order detail, saved addresses — all real, wired to the backend. Checkout now offers a saved address for logged-in customers; guest checkout unchanged.
-- ✅ Admin sales dashboard: revenue/order stats, orders-over-time chart, top products — live on `/admin`, verified against seeded test data
-- ✅ Contact form sends real email — recipient is `hello@one-organic.com`
-- ✅ Frontend deployed to Vercel, pointed at the production backend (not local Herd)
-- ✅ Backend deploys are automated: pushing to `master` with changes under `backend/` triggers `.github/workflows/deploy-backend.yml`, which SSHes into Bluehost and runs the pull/composer/migrate/cache-clear sequence — no manual SSH needed for routine backend updates
-- ✅ Production MySQL password rotated (was briefly exposed during initial setup)
-- ✅ Payments: card + PromptPay QR via Xendit, built and verified end-to-end against Xendit's sandbox (real webhook payloads captured from Xendit's own dashboard, real reconciliation test with a payment the webhook never saw) — see **Payments (Xendit)** below. Not yet live: needs live API keys swapped in once Xendit's KYC review clears (status not confirmed here — check with Stephen)
-- 🚧 Homepage marketing sections (`/`, `/v2`) still read static mockup data — two competing directions, no final pick made yet
-- ⚠️ Product prices are carried over from the mockup's placeholder values — not confirmed real THB pricing yet
-- ⚠️ `one-organic.com` root domain still points at the live Wix site — DNS cutover paused pending Stephen's confirmation it's safe to retire
+**Live**
+
+- **Domain:** `https://one-organic.com` serves this React storefront, not the old Wix site. `www` redirects to it.
+- **Hosting:** frontend on Vercel (for now); backend (Laravel 12 + Filament v3, `/admin`) on Bluehost cPanel at `api.one-organic.com`, deployed by cron from `master` (see Backend CI/CD).
+- **Prerendering:** home, shop, contact, legal and product pages are served as static HTML; unknown URLs return a real 404.
+- **Shopee import:** the production catalog carries the imported Shopee data (brand, listing links). Live retail prices: oil ฿180 / ฿390 / ฿650, syrup ฿290, soaps ฿150 and ฿180.
+- **GA4:** loads on the live site after cookie consent, with an admin Analytics page.
+- **Shop features:** guest checkout with server-side pricing and stock locking, customer accounts, saved addresses, order history, admin sales dashboard, contact form (to `hello@one-organic.com` by default).
+
+**Merged into `master`, not live yet**
+
+- Product photo gallery. After the backend deploys, run `php artisan shopee:import-photos --commit` on the server, then redeploy the frontend.
+- GA4 fix: each landing page is currently counted twice.
+
+**Unconfirmed**
+
+- **Xendit:** card and PromptPay are built and were verified in Xendit's sandbox (see **Payments (Xendit)**). Whether production uses live keys, and whether Xendit KYC has cleared, is not confirmed.
+- **Production cron for `php artisan schedule:run`** (runs `payments:reconcile`): not checked.
+- **SHIPPOP** shipping: code exists; production credentials and fees not checked.
+
+**Open**
+
+- `/` and `/v2` homepage marketing sections still use static data; no final pick between the two.
+- Privacy policy needs PDPA / legal review (GA4 is already on).
 
 ## Vercel note
 
@@ -55,7 +67,7 @@ Two separate, narrowly-scoped SSH keys, deliberately kept apart from any persona
 
 If either key is ever compromised, only that one narrow capability needs revoking — not a personal credential.
 
-The deploy steps themselves, in order (same in both paths): `git pull origin master` → `composer install --no-dev --optimize-autoloader` (only when `composer.json`/`composer.lock` changed since the last deploy; the script looks for composer in `PATH`, `/opt/cpanel/composer/bin`, `~/bin` and `~/composer.phar` and stops with an error if it is needed but missing — on 26.11.19 the rebuilt server had no composer at all) → `php artisan migrate --force` → `php artisan filament:clear-cached-components` → `php artisan optimize`.
+`bin/deploy.sh` steps, in order: `git pull origin master` → `composer install --no-dev --optimize-autoloader` (only when `composer.json`/`composer.lock` changed; the script looks for composer in `PATH`, `/opt/cpanel/composer/bin`, `~/bin` and `~/composer.phar`, and stops with an error if it is needed but missing) → `php artisan migrate --force` → `php artisan filament:clear-cached-components` → `php artisan optimize`. Because config is cached, a later `.env` edit needs `php artisan optimize` again. The deployed commit is recorded in `~/deploy.last-deployed` only after every step succeeds, so a failed deploy is retried on the next tick. The manual workflow differs: it always runs composer and ends with `optimize:clear`.
 
 ## Payments (Xendit)
 

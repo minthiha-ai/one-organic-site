@@ -46,7 +46,7 @@ There is no frontend test suite.
 - **Shipping**: `ShippingQuoteService` / `ShippingBookingService` / `ShippopClient` (Shippop webhook updates orders); rates in `shipping_rates`, config in `config/shipping.php`. Variants carry weight/dimensions.
 - **Shopee data**: `shopee:import` copies `database/data/shopee_catalog_*.json` onto products/variants (only "primary" listings, never blanks existing values, idempotent). The rules are documented in the command's docblock — read it before changing import behavior. Shopee fields are exposed in Filament (`ProductResource`) and the public API resources.
 - Scheduler (`routes/console.php`) needs a cron running `php artisan schedule:run` in production.
-- Deploys: pushing to `master` deploys the backend via `bin/deploy-vps.sh` (DigitalOcean, via `.github/workflows/deploy-backend.yml`); `bin/deploy.sh` is the older Bluehost cron pull script. README's CI/CD section may lag the current host — verify before relying on it.
+- Deploys: the backend runs on Bluehost cPanel (`api.one-organic.com`). A cPanel cron job runs `bin/deploy.sh`, which pulls `master`, so **pushing to `master` deploys the backend (including migrations) within minutes**. The script runs composer only when `composer.json`/`composer.lock` changed, records the deployed commit in `~/deploy.last-deployed`, and retries a failed deploy on the next tick. `.github/workflows/deploy-backend.yml` is a manual-only fallback (`workflow_dispatch`; Bluehost has blocked inbound SSH from GitHub). `bin/deploy-vps.sh` is left over from a DigitalOcean setup that is not in use.
 
 ### Frontend
 
