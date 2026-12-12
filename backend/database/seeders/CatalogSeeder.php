@@ -3,8 +3,10 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
+use App\Models\Market;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\PlaceholderPrices;
 use Illuminate\Database\Seeder;
 
 /**
@@ -78,6 +80,8 @@ class CatalogSeeder extends Seeder
         $this->seedVirginCoconutOil($food);
         $this->seedCoconutSyrup($food);
         $this->seedCoconutOilSoap($bathAndBody);
+
+        app(PlaceholderPrices::class)->fill();
     }
 
     protected function seedVirginCoconutOil(Category $category): void
@@ -342,6 +346,10 @@ class CatalogSeeder extends Seeder
         // an update — once real orders/inventory adjustments exist, a
         // reseed (e.g. to fix a price or add a highlight) must not stomp
         // the real stock count back to this seeder's placeholder value.
+        // Price and stock belong to the Thailand market, not to the variant.
+        $market = array_intersect_key($attributes, array_flip(['price', 'compare_at_price', 'wholesale_price']));
+        $attributes = array_diff_key($attributes, $market);
+
         $variant = ProductVariant::where('sku', $attributes['sku'])->first();
 
         if ($variant) {
@@ -350,11 +358,13 @@ class CatalogSeeder extends Seeder
         } else {
             $variant = ProductVariant::create([
                 'product_id' => $product->id,
-                'stock_quantity' => 100,
                 'is_active' => true,
                 ...$attributes,
             ]);
+            $market += ['stock_quantity' => 100, 'is_available' => true];
         }
+
+        $variant->setMarket(Market::DEFAULT_CODE, $market);
 
         $imagePath = $this->frontendImages.'/'.$imageFilename;
 

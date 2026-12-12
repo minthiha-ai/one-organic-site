@@ -6,7 +6,6 @@ use App\Filament\Resources\ProductResource\Pages\EditProduct;
 use App\Filament\Resources\ProductResource\RelationManagers\VariantsRelationManager;
 use App\Models\Category;
 use App\Models\Product;
-use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -25,7 +24,7 @@ class ShopeeAdminAndApiTest extends TestCase
             'name_th' => 'น้ำมันมะพร้าวสกัดเย็น', 'description_th' => "ไทย\nบรรทัดสอง", 'brand' => 'Oneorganic(วันออร์แกนิค)',
             'country_of_origin' => 'Thailand', 'shopee_category_id' => 100803, 'shopee_category_path' => 'Food & Beverages/Cooking Essentials/Oil',
         ]);
-        $variant = ProductVariant::create([
+        $variant = $this->createVariant([
             'product_id' => $product->id, 'sku' => 'OO-VCO-125', 'option_label' => '125ml', 'price' => 180, 'is_default' => true,
             'fda_registration_number' => '77-2-00549-6-0035', 'shelf_life_months' => 24, 'shopee_item_id' => 24240988538,
             'shopee_model_id' => 223765061278, 'description_th' => 'รายละเอียด', 'barcode' => 'SECRET-BARCODE', 'wholesale_price' => 126,

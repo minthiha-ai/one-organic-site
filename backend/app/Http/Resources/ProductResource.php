@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Market;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,7 +25,7 @@ class ProductResource extends JsonResource
             // selected variant's own photos first, then these.
             'gallery' => $this->galleryPhotos(),
             'category' => new CategoryResource($this->whenLoaded('category')),
-            'price_from' => $this->whenLoaded('variants', fn () => (float) $this->variants->min('price')),
+            'price_from' => $this->whenLoaded('variants', fn () => (float) $this->variants->map(fn ($v) => $v->forMarket(Market::forRequest($request))?->price)->filter(fn ($price) => $price !== null)->min()),
             'default_variant' => $this->whenLoaded('variants', fn () => new ProductVariantResource($this->displayVariant())),
             'variants' => ProductVariantResource::collection($this->whenLoaded('variants')),
         ];

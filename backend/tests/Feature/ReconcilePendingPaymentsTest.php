@@ -10,7 +10,6 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Product;
-use App\Models\ProductVariant;
 use App\Services\XenditClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -42,7 +41,7 @@ class ReconcilePendingPaymentsTest extends TestCase
     {
         $category = Category::create(['name' => 'Test', 'slug' => 'test-'.uniqid()]);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Test Product', 'slug' => 'test-product-'.uniqid()]);
-        $variant = ProductVariant::create([
+        $variant = $this->createVariant([
             'product_id' => $product->id,
             'sku' => 'TEST-'.uniqid(),
             'option_label' => 'Default',
@@ -69,11 +68,11 @@ class ReconcilePendingPaymentsTest extends TestCase
             'product_name' => $variant->product->name,
             'variant_label' => $variant->option_label,
             'sku' => $variant->sku,
-            'unit_price' => $variant->price,
+            'unit_price' => $variant->forMarket()->price,
             'quantity' => 2,
         ]);
 
-        $variant->decrement('stock_quantity', 2);
+        $variant->forMarket()->decrement('stock_quantity', 2);
 
         // created_at isn't in Payment::$fillable (nothing legitimately mass-
         // assigns it outside tests), so a "stale payment" fixture needs
@@ -125,7 +124,7 @@ class ReconcilePendingPaymentsTest extends TestCase
         $this->artisan('payments:reconcile');
 
         $this->assertSame(PaymentStatus::Expired, $payment->fresh()->status);
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
     }
 
     public function test_a_stale_card_session_still_pending_at_xendit_is_left_alone(): void
@@ -191,7 +190,7 @@ class ReconcilePendingPaymentsTest extends TestCase
         $this->artisan('payments:reconcile');
 
         $this->assertSame(PaymentStatus::Expired, $payment->fresh()->status);
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
     }
 
     public function test_a_qr_code_not_yet_expired_is_not_checked_at_all(): void

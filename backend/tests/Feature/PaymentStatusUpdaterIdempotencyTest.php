@@ -11,7 +11,6 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Product;
-use App\Models\ProductVariant;
 use App\Services\PaymentStatusUpdater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -42,7 +41,7 @@ class PaymentStatusUpdaterIdempotencyTest extends TestCase
     {
         $category = Category::create(['name' => 'Test', 'slug' => 'test-'.uniqid()]);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Test Product', 'slug' => 'test-product-'.uniqid()]);
-        $variant = ProductVariant::create([
+        $variant = $this->createVariant([
             'product_id' => $product->id,
             'sku' => 'TEST-'.uniqid(),
             'option_label' => 'Default',
@@ -54,8 +53,8 @@ class PaymentStatusUpdaterIdempotencyTest extends TestCase
             'guest_name' => 'Test Customer',
             'guest_email' => 'test@example.com',
             'status' => OrderStatus::Pending,
-            'subtotal' => $variant->price * $quantity,
-            'total' => $variant->price * $quantity,
+            'subtotal' => $variant->forMarket()->price * $quantity,
+            'total' => $variant->forMarket()->price * $quantity,
             'shipping_recipient_name' => 'Test Customer',
             'shipping_phone' => '0800000000',
             'shipping_line1' => '123 Test Street',
@@ -69,11 +68,11 @@ class PaymentStatusUpdaterIdempotencyTest extends TestCase
             'product_name' => $variant->product->name,
             'variant_label' => $variant->option_label,
             'sku' => $variant->sku,
-            'unit_price' => $variant->price,
+            'unit_price' => $variant->forMarket()->price,
             'quantity' => $quantity,
         ]);
 
-        $variant->decrement('stock_quantity', $quantity);
+        $variant->forMarket()->decrement('stock_quantity', $quantity);
 
         return Payment::create([
             'order_id' => $order->id,
@@ -90,11 +89,11 @@ class PaymentStatusUpdaterIdempotencyTest extends TestCase
         $updater = new PaymentStatusUpdater;
 
         $updater->markSucceeded($payment, ['status' => 'COMPLETED']);
-        $this->assertSame(8, $variant->fresh()->stock_quantity);
+        $this->assertSame(8, $variant->forMarket()->stock_quantity);
 
         $updater->markSucceeded($payment->fresh(), ['status' => 'COMPLETED']);
 
-        $this->assertSame(8, $variant->fresh()->stock_quantity);
+        $this->assertSame(8, $variant->forMarket()->stock_quantity);
         $this->assertSame(OrderStatus::Paid, $payment->order->fresh()->status);
     }
 
@@ -117,11 +116,11 @@ class PaymentStatusUpdaterIdempotencyTest extends TestCase
         $updater = new PaymentStatusUpdater;
 
         $updater->markFailed($payment, ['error' => 'declined']);
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
 
         $updater->markFailed($payment->fresh(), ['error' => 'declined']);
 
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
         $this->assertSame(PaymentStatus::Failed, $payment->fresh()->status);
     }
 
@@ -132,11 +131,11 @@ class PaymentStatusUpdaterIdempotencyTest extends TestCase
         $updater = new PaymentStatusUpdater;
 
         $updater->markExpired($payment);
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
 
         $updater->markExpired($payment->fresh());
 
-        $this->assertSame(10, $variant->fresh()->stock_quantity);
+        $this->assertSame(10, $variant->forMarket()->stock_quantity);
         $this->assertSame(PaymentStatus::Expired, $payment->fresh()->status);
     }
 
@@ -154,6 +153,6 @@ class PaymentStatusUpdaterIdempotencyTest extends TestCase
 
         $this->assertSame(PaymentStatus::Succeeded, $payment->fresh()->status);
         $this->assertSame(OrderStatus::Paid, $payment->order->fresh()->status);
-        $this->assertSame(8, $variant->fresh()->stock_quantity);
+        $this->assertSame(8, $variant->forMarket()->stock_quantity);
     }
 }

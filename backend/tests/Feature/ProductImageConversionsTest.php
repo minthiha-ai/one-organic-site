@@ -31,7 +31,7 @@ class ProductImageConversionsTest extends TestCase
         $category = Category::create(['name' => 'Test', 'slug' => 'test-'.uniqid()]);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Test Product', 'slug' => 'test-product-'.uniqid()]);
 
-        return ProductVariant::create([
+        return $this->createVariant([
             'product_id' => $product->id,
             'sku' => 'TEST-'.uniqid(),
             'option_label' => 'Big',

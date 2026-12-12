@@ -2,9 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Market;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -26,6 +28,7 @@ use RuntimeException;
  *  - Shopee stores 0x0x0 for "no parcel size"; that is skipped, not written.
  *  - One listing for the whole product (oil, syrup) -> the Thai title/description go on the
  *    product. Several listings for one product (the four soaps) -> they go on each variant.
+ *  - Price and stock are written to the Thailand (`th`) market only, never to another market.
  *  - Shopee's single "FDA Registration No." goes to fda_registration_number for
  *    food and to cosmetic_declaration_number for Beauty listings, as typed on
  *    Shopee (no "อย" prefix).
@@ -89,12 +92,13 @@ class ImportShopeeCatalog extends Command
     }
 
     /**
-     * @return array<int, array{label: string, model: \Illuminate\Database\Eloquent\Model, changes: array<string, array{old: mixed, new: mixed}>}>
+     * @return array<int, array{label: string, model: Model, changes: array<string, array{old: mixed, new: mixed}>}>
      */
     protected function buildPlan(array $data): array
     {
         $primary = collect($data['listings'])->where('role', 'primary');
         $plan = [];
+        $thailand = Market::default();
 
         foreach ($primary->groupBy('product_slug') as $slug => $listings) {
             $product = Product::where('slug', $slug)->first()
@@ -128,6 +132,14 @@ class ImportShopeeCatalog extends Command
                     $variant = ProductVariant::where('sku', $sku)->where('product_id', $product->id)->first()
                         ?? throw new RuntimeException("Variant {$sku} does not exist under product \"{$slug}\".");
                     $plan[] = $this->target("variant {$sku}", $variant, $this->variantValues($listing, $variation, $wholeProduct));
+
+                    // Shopee is the Thai shop, so its price and stock are the th market's.
+                    $row = $variant->marketVariants()->firstOrNew(['market_id' => $thailand->id]);
+                    $marketValues = ['price' => $variation['price'], 'stock_quantity' => $variation['stock']];
+                    if ($row->price === null) {
+                        $marketValues['is_available'] = true;
+                    }
+                    $plan[] = $this->target("variant {$sku} (th market)", $row, $marketValues);
                 }
             }
         }
@@ -139,8 +151,6 @@ class ImportShopeeCatalog extends Command
     {
         $attrs = $listing['attributes'];
         $desired = [
-            'price' => $variation['price'],
-            'stock_quantity' => $variation['stock'],
             'shopee_item_id' => (int) $listing['shopee_item_id'],
             'shopee_model_id' => (int) $variation['model_id'],
             'shopee_attributes' => $attrs,

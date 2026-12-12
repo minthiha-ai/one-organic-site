@@ -72,6 +72,9 @@ else
   echo "composer.json/composer.lock unchanged, skipping composer install"
 fi
 
+# Migrations read config (e.g. config/markets.php), so drop the previous
+# deploy's cache first; `optimize` below rebuilds it.
+"$PHP_BIN" artisan config:clear
 "$PHP_BIN" artisan migrate --force
 "$PHP_BIN" artisan filament:clear-cached-components
 # Rebuild (not just clear) the config/route/event/view caches so requests

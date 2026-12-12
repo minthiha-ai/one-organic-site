@@ -6,6 +6,7 @@ use App\Models\Concerns\HasStorefrontPhotos;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -20,13 +21,10 @@ class ProductVariant extends Model implements HasMedia
         'option_label',
         'name_th',
         'description_th',
-        'price',
-        'compare_at_price',
         'shopee_url',
         'shopee_item_id',
         'shopee_model_id',
         'shopee_attributes',
-        'wholesale_price',
         'barcode',
         'fda_registration_number',
         'cosmetic_declaration_number',
@@ -34,7 +32,6 @@ class ProductVariant extends Model implements HasMedia
         'length_cm',
         'width_cm',
         'height_cm',
-        'stock_quantity',
         'is_default',
         'sort_order',
         'tags',
@@ -49,10 +46,18 @@ class ProductVariant extends Model implements HasMedia
         'is_active',
     ];
 
+    /**
+     * DEPRECATED columns: `price`, `compare_at_price`, `wholesale_price` and
+     * `stock_quantity` on product_variants are no longer read or written. Price
+     * and stock are per market (see MarketVariant). They are kept until
+     * production has run on market_variant, then dropped. The default below
+     * only satisfies the old NOT NULL on `price`.
+     */
+    protected $attributes = [
+        'price' => 0,
+    ];
+
     protected $casts = [
-        'price' => 'decimal:2',
-        'compare_at_price' => 'decimal:2',
-        'wholesale_price' => 'decimal:2',
         'is_default' => 'boolean',
         'is_active' => 'boolean',
         'tags' => 'array',
@@ -61,6 +66,47 @@ class ProductVariant extends Model implements HasMedia
         'storage_instructions' => 'array',
         'shopee_attributes' => 'array',
     ];
+
+    protected static function booted(): void
+    {
+        // Every variant has a row in every market, unpriced and unavailable
+        // until someone sets it up.
+        static::created(function (ProductVariant $variant) {
+            foreach (Market::all() as $market) {
+                $variant->marketVariants()->firstOrCreate(
+                    ['market_id' => $market->id],
+                    ['price_is_placeholder' => $market->code !== Market::DEFAULT_CODE],
+                );
+            }
+        });
+    }
+
+    public function marketVariants(): HasMany
+    {
+        return $this->hasMany(MarketVariant::class);
+    }
+
+    /** This variant's row in a market; uses eager-loaded rows when present. */
+    public function forMarket(Market|string $market = Market::DEFAULT_CODE): ?MarketVariant
+    {
+        $id = $market instanceof Market ? $market->id : Market::where('code', $market)->value('id');
+
+        return $this->relationLoaded('marketVariants')
+            ? $this->marketVariants->firstWhere('market_id', $id)
+            : $this->marketVariants()->where('market_id', $id)->first();
+    }
+
+    /** Create or change this variant's price and stock in one market. */
+    public function setMarket(Market|string $market, array $values): MarketVariant
+    {
+        $id = $market instanceof Market ? $market->id : Market::where('code', $market)->firstOrFail()->id;
+
+        $row = $this->marketVariants()->firstOrNew(['market_id' => $id]);
+        $row->fill($values)->save();
+        $this->unsetRelation('marketVariants');
+
+        return $row;
+    }
 
     public function product(): BelongsTo
     {
@@ -93,10 +139,5 @@ class ProductVariant extends Model implements HasMedia
     public function getThumbUrlAttribute(): ?string
     {
         return $this->getFirstMediaUrl('image', 'thumb') ?: null;
-    }
-
-    public function inStock(): bool
-    {
-        return $this->stock_quantity > 0;
     }
 }

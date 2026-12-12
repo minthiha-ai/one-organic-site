@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Product;
-use App\Models\ProductVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -45,7 +44,7 @@ class ShopeeListingFieldsTest extends TestCase
             'shopee_category_path' => 'Food & Beverages/Cooking Essentials/Oil',
         ])->fresh();
 
-        $variant = ProductVariant::create([
+        $variant = $this->createVariant([
             'product_id' => $product->id,
             'sku' => 'OO-VCO-125',
             'option_label' => '125ml',
@@ -72,7 +71,7 @@ class ShopeeListingFieldsTest extends TestCase
             'category_id' => $category->id, 'name' => 'P', 'slug' => 'p',
             'description_th' => 'ไทย', 'brand' => 'B', 'shopee_category_id' => 1,
         ]);
-        ProductVariant::create([
+        $this->createVariant([
             'product_id' => $product->id, 'sku' => 'P-1', 'option_label' => '1', 'price' => 1,
             'is_default' => true, 'shopee_item_id' => 5, 'shopee_attributes' => ['k' => 'v'],
         ]);

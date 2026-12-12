@@ -16,6 +16,8 @@ class CheckoutRequest extends FormRequest
         $authenticated = $this->user('sanctum') !== null;
 
         return [
+            // Which shop the cart belongs to; prices and stock come from it.
+            'market' => ['nullable', 'string', 'exists:markets,code'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_variant_id' => ['required', 'integer', 'exists:product_variants,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],

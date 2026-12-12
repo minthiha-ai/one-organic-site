@@ -37,7 +37,7 @@ class XenditWebhookControllerTest extends TestCase
     {
         $category = Category::create(['name' => 'Test', 'slug' => 'test-'.uniqid()]);
         $product = Product::create(['category_id' => $category->id, 'name' => 'Test Product', 'slug' => 'test-product-'.uniqid()]);
-        $variant = ProductVariant::create([
+        $variant = $this->createVariant([
             'product_id' => $product->id,
             'sku' => 'TEST-'.uniqid(),
             'option_label' => 'Default',
@@ -49,8 +49,8 @@ class XenditWebhookControllerTest extends TestCase
             'guest_name' => 'Test Customer',
             'guest_email' => 'test@example.com',
             'status' => OrderStatus::Pending,
-            'subtotal' => $variant->price * $quantity,
-            'total' => $variant->price * $quantity,
+            'subtotal' => $variant->forMarket()->price * $quantity,
+            'total' => $variant->forMarket()->price * $quantity,
             'shipping_recipient_name' => 'Test Customer',
             'shipping_phone' => '0800000000',
             'shipping_line1' => '123 Test Street',
@@ -64,11 +64,11 @@ class XenditWebhookControllerTest extends TestCase
             'product_name' => $variant->product->name,
             'variant_label' => $variant->option_label,
             'sku' => $variant->sku,
-            'unit_price' => $variant->price,
+            'unit_price' => $variant->forMarket()->price,
             'quantity' => $quantity,
         ]);
 
-        $variant->decrement('stock_quantity', $quantity);
+        $variant->forMarket()->decrement('stock_quantity', $quantity);
 
         return Payment::create([
             'order_id' => $order->id,
@@ -135,7 +135,7 @@ class XenditWebhookControllerTest extends TestCase
 
         $response->assertStatus(200);
         $this->assertSame(PaymentStatus::Failed, $payment->fresh()->status);
-        $this->assertSame(10, ProductVariant::find($variantId)->stock_quantity);
+        $this->assertSame(10, ProductVariant::find($variantId)->forMarket()->stock_quantity);
     }
 
     public function test_an_expired_event_marks_the_payment_expired_and_restores_stock(): void
@@ -149,7 +149,7 @@ class XenditWebhookControllerTest extends TestCase
 
         $response->assertStatus(200);
         $this->assertSame(PaymentStatus::Expired, $payment->fresh()->status);
-        $this->assertSame(10, ProductVariant::find($variantId)->stock_quantity);
+        $this->assertSame(10, ProductVariant::find($variantId)->forMarket()->stock_quantity);
     }
 
     public function test_a_webhook_for_an_unmatched_payment_is_acknowledged_rather_than_erroring(): void
@@ -171,7 +171,7 @@ class XenditWebhookControllerTest extends TestCase
         $this->postJson('/api/webhooks/xendit', $this->webhookPayload($payment, 'payment_session.completed'), [
             'x-callback-token' => $this->webhookToken,
         ]);
-        $this->assertSame(8, $payment->order->items()->first()->productVariant->stock_quantity);
+        $this->assertSame(8, $payment->order->items()->first()->productVariant->forMarket()->stock_quantity);
 
         // Xendit retries webhook delivery — a second, identical delivery
         // of the same event must be a no-op, not a second stock decrement.
@@ -179,6 +179,6 @@ class XenditWebhookControllerTest extends TestCase
             'x-callback-token' => $this->webhookToken,
         ]);
 
-        $this->assertSame(8, $payment->order->items()->first()->productVariant->fresh()->stock_quantity);
+        $this->assertSame(8, $payment->order->items()->first()->productVariant->forMarket()->stock_quantity);
     }
 }

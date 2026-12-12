@@ -2,12 +2,17 @@
 
 namespace App\Filament\Resources\ProductResource\RelationManagers;
 
+use App\Models\Market;
+use App\Models\ProductVariant;
 use Filament\Forms;
+use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\HtmlString;
 
 class VariantsRelationManager extends RelationManager
 {
@@ -26,22 +31,10 @@ class VariantsRelationManager extends RelationManager
                         Forms\Components\TextInput::make('sku')
                             ->required()
                             ->unique(ignoreRecord: true),
-                        Forms\Components\TextInput::make('price')
-                            ->numeric()
-                            ->prefix('THB')
-                            ->required(),
-                        Forms\Components\TextInput::make('compare_at_price')
-                            ->numeric()
-                            ->prefix('THB')
-                            ->helperText('Optional — shown struck through, for sale pricing.'),
                         Forms\Components\TextInput::make('shopee_url')
                             ->label('Shopee URL')
                             ->url()
                             ->helperText('Leave blank to fall back to the product\'s Shopee link.'),
-                        Forms\Components\TextInput::make('wholesale_price')
-                            ->numeric()
-                            ->prefix('THB')
-                            ->helperText('Internal — never exposed on the storefront.'),
                         Forms\Components\TextInput::make('barcode')
                             ->unique(ignoreRecord: true),
                         Forms\Components\TextInput::make('fda_registration_number')
@@ -70,10 +63,6 @@ class VariantsRelationManager extends RelationManager
                         Forms\Components\TextInput::make('shelf_life_months')
                             ->numeric()
                             ->suffix('months'),
-                        Forms\Components\TextInput::make('stock_quantity')
-                            ->numeric()
-                            ->required()
-                            ->default(0),
                         Forms\Components\TextInput::make('sort_order')
                             ->numeric()
                             ->default(0),
@@ -84,6 +73,10 @@ class VariantsRelationManager extends RelationManager
                             ->default(true),
                     ])
                     ->columns(2),
+
+                Forms\Components\Section::make('Market prices and stock')
+                    ->description('Each market has its own price, currency and stock. A variant is shown in a market only when it is available there and has a price.')
+                    ->schema(Market::orderBy('id')->get()->map(fn (Market $market) => $this->marketFieldset($market))->all()),
 
                 Forms\Components\Section::make('Shopee listing')
                     ->description('Copied from Shopee on 26.11.19. The Thai text is kept as written and is not shown on the website yet.')
@@ -158,6 +151,78 @@ class VariantsRelationManager extends RelationManager
             ]);
     }
 
+    /** One market's fields, stored under `markets.{code}` and saved to market_variant. */
+    protected function marketFieldset(Market $market): Forms\Components\Fieldset
+    {
+        $field = fn (string $name) => "markets.{$market->code}.{$name}";
+
+        return Forms\Components\Fieldset::make($market->name.($market->is_active ? '' : ' (not live)'))
+            ->schema([
+                Forms\Components\Placeholder::make("placeholder_{$market->code}")
+                    ->hiddenLabel()
+                    ->content(new HtmlString(Blade::render('<x-filament::badge color="warning">Placeholder price: converted from the Thai price. Enter the real one to clear this.</x-filament::badge>')))
+                    ->visible(fn (Forms\Get $get) => (bool) $get($field('price_is_placeholder')) && filled($get($field('price'))))
+                    ->columnSpanFull(),
+                Forms\Components\Hidden::make($field('price_is_placeholder')),
+                Forms\Components\TextInput::make($field('price'))
+                    ->label('Price')
+                    ->numeric()
+                    ->minValue(0)
+                    ->prefix($market->currency)
+                    ->required(fn (Forms\Get $get) => (bool) $get($field('is_available'))),
+                Forms\Components\TextInput::make($field('compare_at_price'))
+                    ->label('Compare-at price')
+                    ->numeric()
+                    ->minValue(0)
+                    ->prefix($market->currency)
+                    ->helperText('Optional, shown struck through for sale pricing.'),
+                Forms\Components\TextInput::make($field('wholesale_price'))
+                    ->label('Wholesale price')
+                    ->numeric()
+                    ->minValue(0)
+                    ->prefix($market->currency)
+                    ->helperText('Internal, never shown on the storefront.'),
+                Forms\Components\TextInput::make($field('stock_quantity'))
+                    ->label('Stock')
+                    ->integer()
+                    ->minValue(0)
+                    ->default(0)
+                    ->required(),
+                Forms\Components\Toggle::make($field('is_available'))
+                    ->label('Available in this market')
+                    ->default($market->code === Market::DEFAULT_CODE),
+            ])
+            ->columns(2);
+    }
+
+    protected function marketData(ProductVariant $variant): array
+    {
+        $variant->load('marketVariants');
+
+        return Market::all()->mapWithKeys(function (Market $market) use ($variant) {
+            $row = $variant->forMarket($market);
+
+            return [$market->code => [
+                'price' => $row?->price,
+                'compare_at_price' => $row?->compare_at_price,
+                'wholesale_price' => $row?->wholesale_price,
+                'stock_quantity' => $row?->stock_quantity ?? 0,
+                'is_available' => (bool) $row?->is_available,
+                'price_is_placeholder' => (bool) $row?->price_is_placeholder,
+            ]];
+        })->all();
+    }
+
+    protected function saveMarkets(ProductVariant $variant, array $markets): void
+    {
+        foreach ($markets as $code => $values) {
+            // The flag is cleared by MarketVariant when the price changes;
+            // the form only reads it.
+            unset($values['price_is_placeholder']);
+            $variant->setMarket($code, $values);
+        }
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -168,11 +233,18 @@ class VariantsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('option_label')
                     ->label('Size / option'),
                 Tables\Columns\TextColumn::make('sku'),
-                Tables\Columns\TextColumn::make('price')
+                Tables\Columns\TextColumn::make('th_price')
+                    ->label('Price (TH)')
+                    ->state(fn (ProductVariant $record) => $record->forMarket('th')?->price)
                     ->money('THB'),
-                Tables\Columns\TextColumn::make('wholesale_price')
-                    ->money('THB')
-                    ->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('hk_price')
+                    ->label('Price (HK)')
+                    ->state(fn (ProductVariant $record) => $record->forMarket('hk')?->price)
+                    ->money('HKD')
+                    ->placeholder('Not priced')
+                    ->badge()
+                    ->color(fn (ProductVariant $record) => $record->forMarket('hk')?->price_is_placeholder ? 'warning' : 'gray')
+                    ->tooltip(fn (ProductVariant $record) => $record->forMarket('hk')?->price_is_placeholder ? 'Placeholder price' : null),
                 Tables\Columns\TextColumn::make('barcode')
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('fda_registration_number')
@@ -192,23 +264,39 @@ class VariantsRelationManager extends RelationManager
                     ->label('Weight')
                     ->suffix('g')
                     ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('stock_quantity')
-                    ->label('Stock')
-                    ->sortable(),
+                Tables\Columns\TextColumn::make('th_stock')
+                    ->label('Stock (TH)')
+                    ->state(fn (ProductVariant $record) => $record->forMarket('th')?->stock_quantity),
                 Tables\Columns\IconColumn::make('is_default')
                     ->boolean(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->boolean(),
             ])
+            ->modifyQueryUsing(fn ($query) => $query->with('marketVariants'))
             ->defaultSort('sort_order')
             ->filters([
                 //
             ])
             ->headerActions([
-                Tables\Actions\CreateAction::make(),
+                Tables\Actions\CreateAction::make()
+                    ->using(function (array $data) {
+                        $markets = Arr::pull($data, 'markets', []);
+                        $variant = $this->getOwnerRecord()->variants()->create($data);
+                        $this->saveMarkets($variant, $markets);
+
+                        return $variant;
+                    }),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\EditAction::make()
+                    ->mutateRecordDataUsing(fn (array $data, ProductVariant $record) => [...$data, 'markets' => $this->marketData($record)])
+                    ->using(function (ProductVariant $record, array $data) {
+                        $markets = Arr::pull($data, 'markets', []);
+                        $record->update($data);
+                        $this->saveMarkets($record, $markets);
+
+                        return $record;
+                    }),
                 Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([

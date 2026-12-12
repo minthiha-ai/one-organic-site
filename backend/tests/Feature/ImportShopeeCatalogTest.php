@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\MarketVariant;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -43,7 +45,7 @@ class ImportShopeeCatalogTest extends TestCase
 
     protected function variant(Product $product, string $sku, string $label, float $price, array $extra = []): ProductVariant
     {
-        return ProductVariant::create(['product_id' => $product->id, 'sku' => $sku, 'option_label' => $label, 'price' => $price, 'stock_quantity' => 100, ...$extra]);
+        return $this->createVariant(['product_id' => $product->id, 'sku' => $sku, 'option_label' => $label, 'price' => $price, 'stock_quantity' => 100, ...$extra]);
     }
 
     public function test_dry_run_prints_changes_and_writes_nothing(): void
@@ -54,7 +56,7 @@ class ImportShopeeCatalogTest extends TestCase
             ->expectsOutputToContain('DRY RUN')
             ->assertSuccessful();
 
-        $this->assertSame(100, ProductVariant::where('sku', 'OO-SYR-600')->value('stock_quantity'));
+        $this->assertSame(100, ProductVariant::where('sku', 'OO-SYR-600')->first()->forMarket()->stock_quantity);
         $this->assertNull(Product::where('slug', 'virgin-coconut-oil')->value('description_th'));
     }
 
@@ -79,7 +81,7 @@ class ImportShopeeCatalogTest extends TestCase
         }
 
         // Stock, weight (kg -> g), parcel size (Length, Width, Height) and ids from the combined listing.
-        $this->assertSame(89, $oil125->stock_quantity);
+        $this->assertSame(89, $oil125->forMarket()->stock_quantity);
         $this->assertSame(500, $oil125->weight_grams);
         $this->assertSame([20, 14, 12], [$oil125->length_cm, $oil125->width_cm, $oil125->height_cm]);
         $this->assertSame(24240988538, $oil125->shopee_item_id);
@@ -87,12 +89,12 @@ class ImportShopeeCatalogTest extends TestCase
         $this->assertSame(24, $oil125->shelf_life_months);
         $this->assertSame('100% virgin coconut oil', $oil125->ingredients);
         $this->assertSame('Coconut Oil', $oil125->shopee_attributes['oil_type']);
-        $this->assertSame([87, 88], [ProductVariant::where('sku', 'OO-VCO-450')->value('stock_quantity'), ProductVariant::where('sku', 'OO-VCO-900')->value('stock_quantity')]);
+        $this->assertSame([87, 88], [ProductVariant::where('sku', 'OO-VCO-450')->first()->forMarket()->stock_quantity, ProductVariant::where('sku', 'OO-VCO-900')->first()->forMarket()->stock_quantity]);
 
         // Syrup keeps its "600g" label; everything else comes from Shopee.
         $syrup = ProductVariant::where('sku', 'OO-SYR-600')->first();
         $this->assertSame('600g', $syrup->option_label);
-        $this->assertSame(4, $syrup->stock_quantity);
+        $this->assertSame(4, $syrup->forMarket()->stock_quantity);
         $this->assertSame('70-2-01450-6-0116', $syrup->fda_registration_number);
         $this->assertSame([25, 17, 9], [$syrup->length_cm, $syrup->width_cm, $syrup->height_cm]);
         $this->assertSame('Coconut Flower', $syrup->shopee_attributes['sugar_type']);
@@ -103,13 +105,27 @@ class ImportShopeeCatalogTest extends TestCase
         $this->assertStringContainsString('COCONUT OIL SOAP BAR _ JUST COCONUT OIL', $plain->description_th);
         $this->assertSame('12-1-6800027486', $plain->cosmetic_declaration_number);
         $this->assertNull($plain->fda_registration_number);
-        $this->assertSame(150, (int) $plain->price);
-        $this->assertSame(500, $plain->stock_quantity);
+        $this->assertSame(150, (int) $plain->forMarket()->price);
+        $this->assertSame(500, $plain->forMarket()->stock_quantity);
         $this->assertSame(100, $plain->weight_grams);
         $this->assertSame([10, 7, 4], [$plain->length_cm, $plain->width_cm, $plain->height_cm], 'Shopee 0x0x0 means unset and must not overwrite');
-        $this->assertSame(499, ProductVariant::where('sku', 'OO-SOAP-CASTOR')->value('stock_quantity'));
+        $this->assertSame(499, ProductVariant::where('sku', 'OO-SOAP-CASTOR')->first()->forMarket()->stock_quantity);
         $this->assertSame('Oneorganic(วันออร์แกนิค)', Product::where('slug', 'coconut-oil-soap')->value('brand'));
         $this->assertNull(Product::where('slug', 'coconut-oil-soap')->value('country_of_origin'), 'only one soap listing sets a country');
+    }
+
+    public function test_commit_writes_price_and_stock_to_the_thai_market_only(): void
+    {
+        $this->seedCatalog();
+        $syrup = ProductVariant::where('sku', 'OO-SYR-600')->first();
+        $syrup->setMarket('hk', ['price' => 77, 'stock_quantity' => 3, 'is_available' => true]);
+        $hongKong = fn () => MarketVariant::whereRelation('market', 'code', 'hk')->orderBy('id')->get()->map->only(['price', 'stock_quantity', 'is_available'])->all();
+        $before = $hongKong();
+
+        $this->artisan('shopee:import --commit')->assertSuccessful();
+
+        $this->assertSame($before, $hongKong());
+        $this->assertSame(4, $syrup->forMarket('th')->stock_quantity);
     }
 
     public function test_it_never_touches_fields_shopee_does_not_have(): void
@@ -120,7 +136,7 @@ class ImportShopeeCatalogTest extends TestCase
 
         $oil = ProductVariant::where('sku', 'OO-VCO-450')->first();
         $this->assertSame('BARCODE-VCO-450', $oil->barcode);
-        $this->assertSame('273.00', $oil->wholesale_price);
+        $this->assertSame('273.00', $oil->forMarket()->wholesale_price);
         $this->assertSame('450ml', $oil->option_label);
 
         $soap = ProductVariant::where('sku', 'OO-SOAP-SHEA')->first();
@@ -147,7 +163,7 @@ class ImportShopeeCatalogTest extends TestCase
         foreach (ProductVariant::whereNotNull('shopee_attributes')->get() as $variant) {
             $attrs = $variant->shopee_attributes;
             uksort($attrs, fn ($a, $b) => [strlen($a), $a] <=> [strlen($b), $b]);
-            \Illuminate\Support\Facades\DB::table('product_variants')->where('id', $variant->id)->update(['shopee_attributes' => json_encode($attrs)]);
+            DB::table('product_variants')->where('id', $variant->id)->update(['shopee_attributes' => json_encode($attrs)]);
         }
 
         $this->artisan('shopee:import')->expectsOutputToContain('0 change(s)')->assertSuccessful();
@@ -163,7 +179,7 @@ class ImportShopeeCatalogTest extends TestCase
             ->expectsOutputToContain('OO-SOAP-CHARCOAL does not exist')
             ->assertFailed();
 
-        $this->assertSame(100, ProductVariant::where('sku', 'OO-SYR-600')->value('stock_quantity'));
+        $this->assertSame(100, ProductVariant::where('sku', 'OO-SYR-600')->first()->forMarket()->stock_quantity);
         $this->assertNull(Product::where('slug', 'coconut-syrup')->value('name_th'));
     }
 }
